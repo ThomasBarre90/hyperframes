@@ -37,7 +37,7 @@
   <script>
     (function () {
       var ID = "pente";
-      var D = 4;
+      var D = 4.6875;
       var clock = { t: 0 };
       var host = { clock: clock, duration: D, render: null };
       window.__hfScenes = window.__hfScenes || {};
@@ -154,7 +154,7 @@
 
 
         // Travelling latéral: the camera slides along the side, rising with the slope.
-        const m = ease.inOut(span(t, 0, 4));
+        const m = ease.inOut(span(t, 0, host.duration));
         const cx = lerp(0.25, -0.8, m);
         const cy = lerp(0.85, 1.45, m);
         stage.look(cx, cy + 0.12, 8.6, cx, cy, 0);

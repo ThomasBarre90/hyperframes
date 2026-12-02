@@ -31,7 +31,7 @@
   <script>
     (function () {
       var ID = "compact";
-      var D = 3.5;
+      var D = 4.21875;
       var clock = { t: 0 };
       var host = { clock: clock, duration: D, render: null };
       window.__hfScenes = window.__hfScenes || {};
@@ -115,7 +115,7 @@
         prints.forEach((m) => (m.material.opacity = 0.55 * ease.out(press)));
 
         // Travelling arrière: start close on the side, pull back to the whole carrier.
-        const m = ease.out(span(t, 0, 2.9));
+        const m = ease.out(span(t, 0, 3.4));
         stage.orbit(lerp(0.05, -0.2, m), lerp(0.45, 0.78, m), lerp(0, 0.1, m), lerp(0.75, 0.7, m), lerp(0.24, 0.5, m), lerp(2.2, 8.0, m));
         stage.draw();
       };

@@ -33,7 +33,7 @@
   <script>
     (function () {
       var ID = "broyeur";
-      var D = 3.5;
+      var D = 4.21875;
       var clock = { t: 0 };
       var host = { clock: clock, duration: D, render: null };
       window.__hfScenes = window.__hfScenes || {};
@@ -114,7 +114,7 @@
         dot.userData.set(ease.outBack(span(t, 2.05, 2.3)), 1, t > 2.3 ? ((t - 2.3) / 0.6) % 1 : 0);
 
         // Travelling avant: dive from the whole machine into the mower head.
-        const m = ease.inOut(span(t, 0, 3.5));
+        const m = ease.inOut(span(t, 0, host.duration));
         stage.orbit(
           lerp(0.15, rotorWorld.x, m),
           lerp(0.58, 0.42, m),

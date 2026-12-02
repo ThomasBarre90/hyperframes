@@ -40,7 +40,7 @@
   <script>
     (function () {
       var ID = "intro";
-      var D = 3.5;
+      var D = 4.21875;
       var clock = { t: 0 };
       var host = { clock: clock, duration: D, render: null };
       window.__hfScenes = window.__hfScenes || {};
@@ -52,9 +52,9 @@
       });
       var tl = gsap.timeline({ paused: true });
       tl.to(clock, { t: D, duration: D, ease: "none", onUpdate: function () { if (host.render) host.render(clock.t); } }, 0);
-      tl.fromTo("#intro-logo", { opacity: 0, y: 50, clipPath: "inset(0% 100% 0% 0%)" }, { opacity: 1, y: 0, clipPath: "inset(0% 0% 0% 0%)", duration: 0.7, ease: "power3.out" }, 1.3);
-      tl.fromTo("#intro-tag", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.45, ease: "power3.out" }, 1.6);
-      tl.fromTo("#intro-sub", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.45, ease: "power3.out" }, 1.72);
+      tl.fromTo("#intro-logo", { opacity: 0, y: 50, clipPath: "inset(0% 100% 0% 0%)" }, { opacity: 1, y: 0, clipPath: "inset(0% 0% 0% 0%)", duration: 0.55, ease: "power3.out" }, 1.35);
+      tl.fromTo("#intro-tag", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.45, ease: "power3.out" }, 1.75);
+      tl.fromTo("#intro-sub", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.45, ease: "power3.out" }, 1.88);
       window.__timelines[ID] = tl;
     })();
   </script>
@@ -99,7 +99,7 @@
         ring.userData.set(span(t, 1.55, 2.6));
 
         // Travelling circulaire: from the side to the front three-quarter view.
-        const move = ease.out(span(t, 0, 3.5));
+        const move = ease.out(span(t, 0, host.duration));
         stage.orbit(0.08, 0.6, 0, lerp(1.6, 0.62, move), lerp(0.16, 0.28, move), lerp(8.4, 7.4, move));
         stage.draw();
       };

@@ -34,7 +34,7 @@
   <script>
     (function () {
       var ID = "telecommande";
-      var D = 3.5;
+      var D = 4.21875;
       var clock = { t: 0 };
       var host = { clock: clock, duration: D, render: null };
       window.__hfScenes = window.__hfScenes || {};
@@ -91,7 +91,7 @@
         // Joysticks push forward, then the machine drives off.
         const push = ease.out(span(t, 0.2, 0.45));
         remote.userData.joysticks.forEach((s) => (s.rotation.x = -0.42 * push));
-        const drive = ease.inOut(span(t, 0.4, 3.6));
+        const drive = ease.inOut(span(t, 0.4, host.duration));
         const mx = lerp(START, END, drive);
         robo.root.position.x = -0.19 + mx;
         P.setTravel(mx - START);

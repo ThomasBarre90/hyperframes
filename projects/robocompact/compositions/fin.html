@@ -53,11 +53,11 @@
   <script>
     (function () {
       var tl = gsap.timeline({ paused: true });
-      tl.fromTo("#fin-logo", { opacity: 0, clipPath: "inset(0% 100% 0% 0%)", x: -40 }, { opacity: 1, clipPath: "inset(0% 0% 0% 0%)", x: 0, duration: 0.7, ease: "power3.out" }, 0.1);
+      tl.fromTo("#fin-logo", { opacity: 0, clipPath: "inset(0% 100% 0% 0%)", x: -40 }, { opacity: 1, clipPath: "inset(0% 0% 0% 0%)", x: 0, duration: 0.5, ease: "power3.out" }, 0.0);
       tl.fromTo("#fin-rule", { scaleX: 0 }, { scaleX: 1, duration: 0.5, ease: "power3.inOut" }, 0.55);
       tl.fromTo("#fin-energreen", { opacity: 0, y: 40, scale: 0.94 }, { opacity: 1, y: 0, scale: 1, duration: 0.6, ease: "power3.out" }, 0.8);
       tl.fromTo("#fin-url", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.5, ease: "power3.out" }, 1.15);
-      tl.to({}, { duration: 0.01 }, 3.59);
+      tl.to({}, { duration: 0.01 }, 4.2);
       window.__timelines["fin"] = tl;
     })();
   </script>

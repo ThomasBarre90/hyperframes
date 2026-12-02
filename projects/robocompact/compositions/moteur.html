@@ -30,7 +30,7 @@
   <script>
     (function () {
       var ID = "moteur";
-      var D = 4;
+      var D = 4.6875;
       var clock = { t: 0 };
       var host = { clock: clock, duration: D, render: null };
       window.__hfScenes = window.__hfScenes || {};
@@ -128,7 +128,7 @@
         label.scale.setScalar(0.8 + 0.2 * lo);
 
         // Travelling avant: from the whole machine to the engine.
-        const m = ease.inOut(span(t, 0, 4));
+        const m = ease.inOut(span(t, 0, host.duration));
         stage.orbit(lerp(0.05, ex + 0.2, m), lerp(0.62, 1.0, m), 0, lerp(0.95, 0.72, m), lerp(0.38, 0.46, m), lerp(7.6, 5.4, m));
         stage.draw();
       };
