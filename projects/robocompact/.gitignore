@@ -1,0 +1,10 @@
+renders/
+snapshots/
+.hyperframes/
+node_modules/
+!compositions/
+# Sources lourdes (rushes, photos, brochure) : elles viennent du Drive du client
+# (dossier Energreen/RoboCOMPACT) et ne vont pas dans Git. Voir SOURCES.md.
+assets/video/
+assets/photos/
+assets/brochure/
