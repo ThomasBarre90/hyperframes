@@ -1,0 +1,113 @@
+<template>
+  <!-- Intro: an orange light sheet scans the machine into existence (outlines first, then
+       the solid), while the camera circles from the side to the front three-quarter view
+       (travelling circulaire). Then the roboCOMPACT logo and the tagline. -->
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      background: #000;
+    }
+    #intro-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    #intro-logo {
+      display: block;
+      width: 820px;
+      margin: 0 auto;
+    }
+    #intro-block {
+      top: 330px;
+    }
+  </style>
+  <div id="root" data-composition-id="intro" data-width="1080" data-height="1920">
+    <canvas id="intro-canvas" width="1080" height="1920"></canvas>
+    <div id="intro-block" class="t-block">
+      <img id="intro-logo" src="assets/logos/robocompact-blanc.png" alt="roboCOMPACT" />
+      <span id="intro-tag" class="t-sub" style="color: #fff; font-weight: 800; font-size: 42px; margin-top: 40px">
+        Porte-outils radiocommandé
+      </span>
+      <span id="intro-sub" class="t-sub">pour l'entretien des espaces verts</span>
+    </div>
+  </div>
+  <script type="importmap">
+    { "imports": { "three": "./assets/vendor/three.module.min.js", "robo3d": "./assets/js/robo3d.js", "mograph": "./assets/js/mograph.js", "extras": "./assets/js/extras.js" } }
+  </script>
+  <script>
+    (function () {
+      var ID = "intro";
+      var D = 3.5;
+      var clock = { t: 0 };
+      var host = { clock: clock, duration: D, render: null };
+      window.__hfScenes = window.__hfScenes || {};
+      window.__hfScenes[ID] = host;
+      window.__hf = window.__hf || {};
+      window.__hf.buildReady = window.__hf.buildReady || {};
+      window.__hf.buildReady[ID] = new Promise(function (resolve) {
+        host.ready = resolve;
+      });
+      var tl = gsap.timeline({ paused: true });
+      tl.to(clock, { t: D, duration: D, ease: "none", onUpdate: function () { if (host.render) host.render(clock.t); } }, 0);
+      tl.fromTo("#intro-logo", { opacity: 0, y: 50, clipPath: "inset(0% 100% 0% 0%)" }, { opacity: 1, y: 0, clipPath: "inset(0% 0% 0% 0%)", duration: 0.7, ease: "power3.out" }, 1.3);
+      tl.fromTo("#intro-tag", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.45, ease: "power3.out" }, 1.6);
+      tl.fromTo("#intro-sub", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.45, ease: "power3.out" }, 1.72);
+      window.__timelines[ID] = tl;
+    })();
+  </script>
+  <script type="module">
+    import * as THREE from "three";
+    import { createStage, ease, span, lerp } from "robo3d";
+    import { makeMograph } from "mograph";
+
+    const host = window.__hfScenes.intro;
+    try {
+      const stage = await createStage(THREE, document.getElementById("intro-canvas"), { clipping: true });
+      const { robo, scene, floor } = stage;
+      const mg = makeMograph(THREE);
+
+      // Clip planes: solids keep x <= c, outlines run ahead of the solids.
+      const solidPlane = new THREE.Plane(new THREE.Vector3(-1, 0, 0), -2);
+      const linePlane = new THREE.Plane(new THREE.Vector3(-1, 0, 0), -2);
+      robo.root.traverse((o) => {
+        if (!o.material) return;
+        o.material.clippingPlanes = o.isLineSegments ? [linePlane] : [solidPlane];
+      });
+      const sheet = mg.scanSheet(1.5, 1.3);
+      sheet.position.y = 0.45;
+      scene.add(sheet);
+      const ring = mg.pulseRing(0.6, 2.4, 0.02);
+      ring.position.y = 0.004;
+      scene.add(ring);
+      const floorMats = [floor.floor.material, floor.glow.material];
+
+      host.render = (t) => {
+        // Scan from the rear cage (x = -1) to the mower head (x = 1.05).
+        const scan = ease.inOut(span(t, 0.15, 1.65));
+        const c = lerp(-1.0, 1.05, scan);
+        solidPlane.constant = c;
+        linePlane.constant = c + 0.45;
+        sheet.position.x = c;
+        sheet.visible = scan > 0.001 && scan < 0.999;
+        sheet.material.opacity = 0.6 * Math.min(1, scan * 10, (1 - scan) * 10);
+        const floorIn = ease.out(span(t, 0.0, 0.9));
+        floorMats[0].opacity = floorIn;
+        floorMats[1].opacity = floorIn * (0.4 + 0.6 * scan);
+        ring.userData.set(span(t, 1.55, 2.6));
+
+        // Travelling circulaire: from the side to the front three-quarter view.
+        const move = ease.out(span(t, 0, 3.5));
+        stage.orbit(0.08, 0.6, 0, lerp(1.6, 0.62, move), lerp(0.16, 0.28, move), lerp(8.4, 7.4, move));
+        stage.draw();
+      };
+      await stage.compile();
+      host.render(host.clock.t);
+    } catch (error) {
+      console.error("[intro] 3D setup failed", error);
+    }
+    host.ready();
+  </script>
+</template>

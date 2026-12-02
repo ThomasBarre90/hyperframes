@@ -1,0 +1,130 @@
+<template>
+  <!-- Télécommande: the Autec remote sits in the foreground; its joysticks push forward and
+       the machine drives off. The camera follows it sideways (travelling latéral) while radio
+       waves travel from the remote's antenna to the machine. -->
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      background: #000;
+    }
+    #telecommande-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    #telecommande-head {
+      font-size: 170px;
+    }
+  </style>
+  <div id="root" data-composition-id="telecommande" data-width="1080" data-height="1920">
+    <canvas id="telecommande-canvas" width="1080" height="1920"></canvas>
+    <div class="t-shade"></div>
+    <div class="t-block">
+      <span id="telecommande-kicker" class="t-kicker">Radiocommandé</span>
+      <span id="telecommande-head" class="t-head">150 m</span>
+      <span id="telecommande-sub" class="t-sub">de portée avec la télécommande Autec</span>
+    </div>
+  </div>
+  <script type="importmap">
+    { "imports": { "three": "./assets/vendor/three.module.min.js", "robo3d": "./assets/js/robo3d.js", "mograph": "./assets/js/mograph.js", "extras": "./assets/js/extras.js" } }
+  </script>
+  <script>
+    (function () {
+      var ID = "telecommande";
+      var D = 3.5;
+      var clock = { t: 0 };
+      var host = { clock: clock, duration: D, render: null };
+      window.__hfScenes = window.__hfScenes || {};
+      window.__hfScenes[ID] = host;
+      window.__hf = window.__hf || {};
+      window.__hf.buildReady = window.__hf.buildReady || {};
+      window.__hf.buildReady[ID] = new Promise(function (resolve) {
+        host.ready = resolve;
+      });
+      var tl = gsap.timeline({ paused: true });
+      tl.to(clock, { t: D, duration: D, ease: "none", onUpdate: function () { if (host.render) host.render(clock.t); } }, 0);
+      tl.fromTo("#telecommande-kicker", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.4, ease: "power3.out" }, 0.1);
+      tl.fromTo("#telecommande-head", { opacity: 0, y: 50 }, { opacity: 1, y: 0, duration: 0.5, ease: "power3.out" }, 0.7);
+      tl.fromTo("#telecommande-sub", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.45, ease: "power3.out" }, 1.0);
+      window.__timelines[ID] = tl;
+    })();
+  </script>
+  <script type="module">
+    import * as THREE from "three";
+    import { createStage, ease, span, lerp } from "robo3d";
+    import { makeMograph, ORANGE } from "mograph";
+    import { buildRemote } from "extras";
+
+    const host = window.__hfScenes.telecommande;
+    try {
+      const stage = await createStage(THREE, document.getElementById("telecommande-canvas"));
+      const { robo, scene, camera, floor } = stage;
+      const P = robo.parts;
+      const mg = makeMograph(THREE);
+
+      const remote = buildRemote(THREE, robo);
+      camera.add(remote);
+      remote.position.set(0, -0.25, -1.35);
+      remote.rotation.x = 0.85;
+      remote.scale.setScalar(0.72);
+
+      // Radio waves: arcs that leave the antenna, grow and fade on the way to the machine.
+      const EMIT = [0.55, 0.9, 1.25, 1.6, 1.95, 2.3, 2.65, 3.0];
+      const waves = EMIT.map(() => {
+        const w = mg.arcBand(1, 0.09, ORANGE);
+        w.renderOrder = 20;
+        w.material.depthTest = false;
+        scene.add(w);
+        return w;
+      });
+      const receiver = mg.dot(0.03);
+      scene.add(receiver);
+      const START = -1.55;
+      const END = 0.75;
+      const a = new THREE.Vector3();
+      const b = new THREE.Vector3();
+
+      host.render = (t) => {
+        // Joysticks push forward, then the machine drives off.
+        const push = ease.out(span(t, 0.2, 0.45));
+        remote.userData.joysticks.forEach((s) => (s.rotation.x = -0.42 * push));
+        const drive = ease.inOut(span(t, 0.4, 3.6));
+        const mx = lerp(START, END, drive);
+        robo.root.position.x = -0.19 + mx;
+        P.setTravel(mx - START);
+        floor.glow.position.x = mx;
+
+        // Travelling latéral: the camera keeps pace with the machine.
+        stage.look(mx + 1.25, 1.55, 6.6, mx - 0.05, 0.62, 0);
+
+        remote.updateWorldMatrix(true, false);
+        a.copy(remote.userData.antenna);
+        remote.localToWorld(a);
+        b.set(mx - 0.1, 0.95, 0);
+        const pa = stage.project(a);
+        const pb = stage.project(b);
+        const dirAngle = Math.atan2(-(pb.y - pa.y), pb.x - pa.x);
+        waves.forEach((w, i) => {
+          const p = span(t, EMIT[i], EMIT[i] + 0.85);
+          w.position.lerpVectors(a, b, ease.out(p));
+          w.quaternion.copy(camera.quaternion);
+          const s = lerp(0.08, 0.5, p);
+          w.scale.setScalar(s);
+          w.userData.set(dirAngle - 0.75, 1.5, p > 0 && p < 1 ? Math.sin(Math.PI * p) : 0);
+        });
+        receiver.position.copy(b);
+        const beat = ((t - 1.4) / 0.35) % 1;
+        receiver.userData.set(ease.outBack(span(t, 1.3, 1.5)), 1, t > 1.4 ? beat : 0);
+        stage.draw();
+      };
+      await stage.compile();
+      host.render(host.clock.t);
+    } catch (error) {
+      console.error("[telecommande] 3D setup failed", error);
+    }
+    host.ready();
+  </script>
+</template>

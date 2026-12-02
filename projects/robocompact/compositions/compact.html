@@ -1,0 +1,129 @@
+<template>
+  <!-- Compact: travelling arrière. The camera pulls back from a close view of the carrier
+       (no attachment) while CAD-style dimensions draw themselves on the ground, a weight arrow
+       drops "580 kg" and the track footprints light up (minimal ground pressure). -->
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      background: #000;
+    }
+    #compact-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+  </style>
+  <div id="root" data-composition-id="compact" data-width="1080" data-height="1920">
+    <canvas id="compact-canvas" width="1080" height="1920"></canvas>
+    <div class="t-shade"></div>
+    <div class="t-block">
+      <span id="compact-kicker" class="t-kicker">Porte-outils</span>
+      <span id="compact-head" class="t-head">COMPACT</span>
+      <span id="compact-sub" class="t-sub">Pression au sol minimale</span>
+    </div>
+  </div>
+  <script type="importmap">
+    { "imports": { "three": "./assets/vendor/three.module.min.js", "robo3d": "./assets/js/robo3d.js", "mograph": "./assets/js/mograph.js", "extras": "./assets/js/extras.js" } }
+  </script>
+  <script>
+    (function () {
+      var ID = "compact";
+      var D = 3.5;
+      var clock = { t: 0 };
+      var host = { clock: clock, duration: D, render: null };
+      window.__hfScenes = window.__hfScenes || {};
+      window.__hfScenes[ID] = host;
+      window.__hf = window.__hf || {};
+      window.__hf.buildReady = window.__hf.buildReady || {};
+      window.__hf.buildReady[ID] = new Promise(function (resolve) {
+        host.ready = resolve;
+      });
+      var tl = gsap.timeline({ paused: true });
+      tl.to(clock, { t: D, duration: D, ease: "none", onUpdate: function () { if (host.render) host.render(clock.t); } }, 0);
+      tl.fromTo("#compact-kicker", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.4, ease: "power3.out" }, 0.1);
+      tl.fromTo("#compact-head", { opacity: 0, y: 50 }, { opacity: 1, y: 0, duration: 0.5, ease: "power3.out" }, 0.22);
+      tl.fromTo("#compact-sub", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.45, ease: "power3.out" }, 1.95);
+      window.__timelines[ID] = tl;
+    })();
+  </script>
+  <script type="module">
+    import * as THREE from "three";
+    import { createStage, ease, span, lerp } from "robo3d";
+    import { makeMograph, ORANGE } from "mograph";
+
+    const host = window.__hfScenes.compact;
+    try {
+      const stage = await createStage(THREE, document.getElementById("compact-canvas"));
+      const { robo, scene, camera } = stage;
+      const P = robo.parts;
+      const mg = makeMograph(THREE);
+      await mg.ensureFont();
+
+      // The bare carrier: no mower head, no hose to it.
+      P.head.visible = false;
+      P.hose.visible = false;
+      scene.updateMatrixWorld(true);
+      const bounds = new THREE.Box3();
+      const shown = (o) => {
+        for (let p = o; p; p = p.parent) if (!p.visible) return false;
+        return true;
+      };
+      robo.root.traverse((o) => {
+        if (o.isMesh && shown(o)) bounds.expandByObject(o);
+      });
+      const { min, max } = bounds;
+      const y0 = 0.004;
+
+      const dims = [
+        mg.dimension([min.x, y0, max.z], [max.x, y0, max.z], [0, 0, 0.3], "1600 mm", { textUp: [0, 0, -1], textGap: -0.11, textHeight: 0.085 }),
+        mg.dimension([max.x, y0, max.z], [max.x, y0, min.z], [0.3, 0, 0], "1012 mm", { textUp: [-1, 0, 0], textGap: -0.11, textHeight: 0.085 }),
+        mg.dimension([min.x, 0, max.z], [min.x, max.y, max.z], [-0.22, 0, 0], "774 mm", { textUp: [-1, 0, 0], textGap: 0.11, textHeight: 0.085 }),
+      ];
+      dims.forEach((d) => scene.add(d));
+
+      // Weight: arrow pressing down on the cover, "580 kg" floating above it.
+      const wx = (min.x + max.x) / 2 - 0.05;
+      const weight = mg.arrow([wx, 1.32, 0], [wx, 0.96, 0], { thickness: 0.026, head: 0.06 });
+      scene.add(weight);
+      const kg = mg.textPlane("580 kg", { height: 0.13, color: ORANGE, weight: 800 });
+      scene.add(kg);
+
+      // Track footprints on the ground.
+      const prints = robo.parts.bogies.map((pivot) => {
+        const a = stage.worldOf(pivot.userData.inner, [-0.44, 0, 0]);
+        const b = stage.worldOf(pivot.userData.inner, [0.3, 0, 0]);
+        const m = new THREE.Mesh(new THREE.PlaneGeometry(b.x - a.x, 0.19), mg.basic(ORANGE, { opacity: 0 }));
+        m.rotation.x = -Math.PI / 2;
+        m.position.set((a.x + b.x) / 2, 0.006, a.z);
+        scene.add(m);
+        return m;
+      });
+
+      host.render = (t) => {
+        dims[0].userData.set(span(t, 0.85, 1.55));
+        dims[1].userData.set(span(t, 1.1, 1.8));
+        dims[2].userData.set(span(t, 1.35, 2.05));
+        const w = span(t, 1.6, 2.0);
+        weight.userData.set(ease.out(w), Math.min(1, w * 4));
+        kg.position.set(wx, 1.46, 0);
+        kg.quaternion.copy(camera.quaternion);
+        kg.material.opacity = ease.out(span(t, 1.7, 2.05));
+        const press = span(t, 1.95, 2.25);
+        prints.forEach((m) => (m.material.opacity = 0.55 * ease.out(press)));
+
+        // Travelling arrière: start close on the side, pull back to the whole carrier.
+        const m = ease.out(span(t, 0, 2.9));
+        stage.orbit(lerp(0.05, -0.2, m), lerp(0.45, 0.78, m), lerp(0, 0.1, m), lerp(0.75, 0.7, m), lerp(0.24, 0.5, m), lerp(2.2, 8.0, m));
+        stage.draw();
+      };
+      await stage.compile();
+      host.render(host.clock.t);
+    } catch (error) {
+      console.error("[compact] 3D setup failed", error);
+    }
+    host.ready();
+  </script>
+</template>

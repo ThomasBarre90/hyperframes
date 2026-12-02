@@ -210,12 +210,19 @@ export function buildRobo(THREE, opts = {}) {
     return { x: TRACK.x1 + Math.cos(t) * r, y: TRACK.cy + Math.sin(t) * r, a: t + Math.PI / 2 };
   };
 
+  const trackCx = (TRACK.x1 + TRACK.x2) / 2;
   for (const side of [1, -1]) {
+    // The outer group pivots at the track centre (scenes rock it to show the oscillating
+    // tracks); everything is built in the inner group in machine coordinates.
+    const pivot = new THREE.Group();
+    pivot.name = side > 0 ? "track-left" : "track-right";
+    pivot.position.set(trackCx, TRACK.cy, side * trackZ);
+    parts.tracks.add(pivot);
+    parts.bogies.push(pivot);
     const bogie = new THREE.Group();
-    bogie.name = side > 0 ? "track-left" : "track-right";
-    bogie.position.z = side * trackZ;
-    parts.tracks.add(bogie);
-    parts.bogies.push(bogie);
+    bogie.position.set(-trackCx, -TRACK.cy, 0);
+    pivot.add(bogie);
+    pivot.userData.inner = bogie;
 
     add(bogie, bandGeo, M.rubber, EDGE.dark, 35);
     const lugs = new THREE.InstancedMesh(lugGeo, M.rubber, lugCount);
@@ -228,7 +235,7 @@ export function buildRobo(THREE, opts = {}) {
       lugs.setMatrixAt(i, dummy.matrix);
     }
     bogie.add(lugs);
-    bogie.userData.lugs = lugs;
+    pivot.userData.lugs = lugs;
 
     // Inner frame plate so the track does not look hollow.
     const plate = new THREE.Shape();
@@ -240,7 +247,7 @@ export function buildRobo(THREE, opts = {}) {
     // Rear drive sprocket and front idler (big), bottom rollers (small).
     const wheels = new THREE.Group();
     bogie.add(wheels);
-    bogie.userData.wheels = wheels;
+    pivot.userData.wheels = wheels;
     const gear = new THREE.Shape();
     const teeth = 12;
     for (let i = 0; i <= teeth * 2; i++) {
@@ -667,7 +674,32 @@ export function buildRobo(THREE, opts = {}) {
   root.scale.x = 1.1;
   root.position.x = -0.19;
 
-  return { root, parts, materials: M, lineMaterials, colors: COLORS };
+  // Drive the tracks: `distance` metres travelled forward. Lugs run backwards along the
+  // bottom of the band and wheels turn, as a function of distance alone.
+  const lugMatrix = new THREE.Object3D();
+  parts.setTravel = (distance) => {
+    for (const pivot of parts.bogies) {
+      const lugs = pivot.userData.lugs;
+      for (let i = 0; i < lugCount; i++) {
+        let s = ((i + 0.5) / lugCount) * perimeter - distance;
+        s = ((s % perimeter) + perimeter) % perimeter;
+        const p = lugPose(s);
+        lugMatrix.position.set(p.x, p.y, 0);
+        lugMatrix.rotation.set(0, 0, p.a);
+        lugMatrix.updateMatrix();
+        lugs.setMatrixAt(i, lugMatrix.matrix);
+      }
+      lugs.instanceMatrix.needsUpdate = true;
+      for (const wheel of pivot.userData.wheels.children) {
+        if (wheel.userData.spin) wheel.rotation.z = (-distance / 0.088) * wheel.userData.spin;
+      }
+    }
+  };
+
+  // Building blocks for props made to match (remote, tools, graphics).
+  const kit = { add, box, rod, wheelGeo, extrudeXY, extrudeZY, shapeFrom, decal, lineMat, EDGE, M };
+
+  return { root, parts, materials: M, lineMaterials, colors: COLORS, kit, Helix };
 }
 
 // Studio lights tuned for the toon materials: key from the front left, a cool rim from behind
@@ -775,3 +807,95 @@ export const ease = {
 };
 // Progress of t through [a, b], clamped.
 export const span = (t, a, b) => clamp01((t - a) / (b - a));
+
+// One 3D stage per scene: renderer on the scene's canvas, lights, floor, the machine and a
+// camera, plus helpers to place the camera and to project 3D points to screen pixels.
+export async function createStage(THREE, canvas, opts = {}) {
+  const width = opts.width ?? 1080;
+  const height = opts.height ?? 1920;
+  const renderer = new THREE.WebGLRenderer({
+    canvas,
+    antialias: true,
+    preserveDrawingBuffer: true,
+  });
+  renderer.setPixelRatio(1);
+  renderer.setSize(width, height, false);
+  renderer.setClearColor(0x000000, 1);
+  renderer.localClippingEnabled = Boolean(opts.clipping);
+
+  const scene = new THREE.Scene();
+  const lights = addLights(THREE, scene);
+  const floor = buildFloor(THREE, opts.floorSize ?? 8);
+  scene.add(floor.group);
+
+  const [roboLogo, energreenWhite] = await Promise.all([
+    loadImage("assets/logos/robocompact.png"),
+    loadImage("assets/logos/energreen-blanc.png"),
+  ]);
+  const robo = buildRobo(THREE, { images: { roboLogo, energreenWhite } });
+  scene.add(robo.root);
+
+  const camera = new THREE.PerspectiveCamera(opts.fov ?? 30, width / height, 0.05, 80);
+  scene.add(camera);
+  const target = new THREE.Vector3();
+
+  // Azimuth is measured from +X (the front) towards +Z (the machine's left side).
+  const orbit = (tx, ty, tz, azimuth, elevation, distance) => {
+    target.set(tx, ty, tz);
+    camera.position.set(
+      tx + Math.cos(azimuth) * Math.cos(elevation) * distance,
+      ty + Math.sin(elevation) * distance,
+      tz + Math.sin(azimuth) * Math.cos(elevation) * distance,
+    );
+    camera.lookAt(target);
+    camera.updateMatrixWorld();
+  };
+  const look = (px, py, pz, tx, ty, tz) => {
+    target.set(tx, ty, tz);
+    camera.position.set(px, py, pz);
+    camera.lookAt(target);
+    camera.updateMatrixWorld();
+  };
+  const v = new THREE.Vector3();
+  // World point -> pixel position on the 1080x1920 frame.
+  const project = (point) => {
+    v.copy(point).project(camera);
+    return { x: ((v.x + 1) / 2) * width, y: ((1 - v.y) / 2) * height, inFront: v.z < 1 };
+  };
+  const worldOf = (object, local = [0, 0, 0]) => {
+    object.updateWorldMatrix(true, false);
+    return object.localToWorld(new THREE.Vector3(...local));
+  };
+  const draw = () => {
+    scene.updateMatrixWorld();
+    renderer.render(scene, camera);
+  };
+  const compile = async () => {
+    scene.updateMatrixWorld();
+    await renderer.compileAsync(scene, camera);
+    renderer.render(scene, camera);
+  };
+  return {
+    THREE,
+    renderer,
+    scene,
+    camera,
+    robo,
+    floor,
+    lights,
+    orbit,
+    look,
+    project,
+    worldOf,
+    draw,
+    compile,
+    width,
+    height,
+  };
+}
+
+// Place an HTML element (a wrapper; animate its child with GSAP) at a projected point.
+export function pin(el, p, dx = 0, dy = 0) {
+  if (!el) return;
+  el.style.transform = `translate(${(p.x + dx).toFixed(1)}px, ${(p.y + dy).toFixed(1)}px)`;
+}

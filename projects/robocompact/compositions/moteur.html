@@ -1,0 +1,142 @@
+<template>
+  <!-- Moteur: travelling avant. The cover swings open, the Kubota engine rises out of the bay
+       (exploded view) with arrows, a "25 ch" callout in the scene and one pulse per cylinder. -->
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      background: #000;
+    }
+    #moteur-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+  </style>
+  <div id="root" data-composition-id="moteur" data-width="1080" data-height="1920">
+    <canvas id="moteur-canvas" width="1080" height="1920"></canvas>
+    <div class="t-shade"></div>
+    <div class="t-block">
+      <span id="moteur-kicker" class="t-kicker">Moteur diesel</span>
+      <span id="moteur-head" class="t-head">KUBOTA</span>
+      <span id="moteur-sub" class="t-sub">3 cylindres · refroidissement liquide</span>
+    </div>
+  </div>
+  <script type="importmap">
+    { "imports": { "three": "./assets/vendor/three.module.min.js", "robo3d": "./assets/js/robo3d.js", "mograph": "./assets/js/mograph.js", "extras": "./assets/js/extras.js" } }
+  </script>
+  <script>
+    (function () {
+      var ID = "moteur";
+      var D = 4;
+      var clock = { t: 0 };
+      var host = { clock: clock, duration: D, render: null };
+      window.__hfScenes = window.__hfScenes || {};
+      window.__hfScenes[ID] = host;
+      window.__hf = window.__hf || {};
+      window.__hf.buildReady = window.__hf.buildReady || {};
+      window.__hf.buildReady[ID] = new Promise(function (resolve) {
+        host.ready = resolve;
+      });
+      var tl = gsap.timeline({ paused: true });
+      tl.to(clock, { t: D, duration: D, ease: "none", onUpdate: function () { if (host.render) host.render(clock.t); } }, 0);
+      tl.fromTo("#moteur-kicker", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.4, ease: "power3.out" }, 0.15);
+      tl.fromTo("#moteur-head", { opacity: 0, y: 50 }, { opacity: 1, y: 0, duration: 0.5, ease: "power3.out" }, 0.28);
+      tl.fromTo("#moteur-sub", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.45, ease: "power3.out" }, 2.45);
+      window.__timelines[ID] = tl;
+    })();
+  </script>
+  <script type="module">
+    import * as THREE from "three";
+    import { createStage, ease, span, lerp } from "robo3d";
+    import { makeMograph, highlightOutlines, ORANGE } from "mograph";
+
+    const host = window.__hfScenes.moteur;
+    try {
+      const stage = await createStage(THREE, document.getElementById("moteur-canvas"));
+      const { robo, scene, camera } = stage;
+      const P = robo.parts;
+      const mg = makeMograph(THREE);
+      await mg.ensureFont();
+
+      P.engine.visible = true;
+      highlightOutlines(THREE, P.engine, "#FFC27A", 0.95);
+      const kubota = robo.materials.kubota;
+      kubota.emissive = new THREE.Color(ORANGE);
+      kubota.emissiveIntensity = 0;
+
+      // World x of the engine (the root is stretched and shifted).
+      const ex = stage.worldOf(P.engine).x;
+      const arrows = [-0.34, 0.34].map((z) => {
+        const a = mg.arrow([ex, 0.72, z], [ex, 1.2, z], { thickness: 0.022, head: 0.05 });
+        scene.add(a);
+        return a;
+      });
+      const caps = [-0.11, 0, 0.11].map(() => {
+        const r = mg.pulseRing(0.03, 0.14, 0.18);
+        scene.add(r);
+        return r;
+      });
+      const dot = mg.dot(0.025);
+      scene.add(dot);
+      const leader = mg.bar([0, 0, 0], [1, 0, 0], 0.008, ORANGE);
+      scene.add(leader);
+      const label = new THREE.Group();
+      const power = mg.textPlane("25 ch", { height: 0.11, color: ORANGE, weight: 800 });
+      const kw = mg.textPlane("16,1 kW", { height: 0.055, color: "#FFFFFF", weight: 600 });
+      kw.position.y = -0.13;
+      label.add(power, kw);
+      scene.add(label);
+      const tmp = new THREE.Vector3();
+
+      host.render = (t) => {
+        // Cover swings up on its rear hinge, then the engine rises out (exploded view).
+        P.coverHinge.rotation.z = 1.45 * ease.outBack(span(t, 0.25, 1.1));
+        const rise = ease.outBack(span(t, 0.8, 1.7));
+        P.engine.position.y = lerp(0.31, 0.98, rise);
+        P.engine.rotation.y = 0.55 * ease.inOut(span(t, 1.5, 4));
+        kubota.emissiveIntensity = 0.35 * Math.sin(Math.PI * span(t, 1.55, 2.4)) + 0.08 * span(t, 1.8, 2.4);
+
+        const show = span(t, 0.75, 1.0) * (1 - span(t, 1.7, 2.0));
+        arrows.forEach((a) => a.userData.set(ease.out(span(t, 0.75, 1.35)), show));
+
+        // One pulse per cylinder, left to right.
+        caps.forEach((r, i) => {
+          tmp.copy(stage.worldOf(P.engine, [-0.11 + i * 0.11, 0.35, 0]));
+          r.position.copy(tmp);
+          r.userData.set(span(t, 2.55 + i * 0.22, 3.25 + i * 0.22));
+        });
+
+        // Callout: dot on the engine, leader up to the floating "25 ch".
+        const anchor = stage.worldOf(P.engine, [0.12, 0.3, 0.12]);
+        // Out to the camera's right and a little up, clear of the title.
+        const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
+        const tip = anchor.clone().addScaledVector(right, 0.16).add(new THREE.Vector3(0, 0.1, 0));
+        const callout = ease.out(span(t, 1.8, 2.3));
+        dot.position.copy(anchor);
+        dot.userData.set(ease.outBack(span(t, 1.7, 1.95)), 1, span(t, 1.95, 2.6));
+        leader.position.copy(anchor);
+        leader.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), tip.clone().sub(anchor).normalize());
+        leader.userData.set(callout * (1 / leader.userData.length) * anchor.distanceTo(tip), 1);
+        label.position.copy(tip).addScaledVector(right, 0.27).add(new THREE.Vector3(0, 0.02, 0));
+        label.quaternion.copy(camera.quaternion);
+        const lo = ease.out(span(t, 2.1, 2.45));
+        power.material.opacity = lo;
+        kw.material.opacity = lo;
+        label.scale.setScalar(0.8 + 0.2 * lo);
+
+        // Travelling avant: from the whole machine to the engine.
+        const m = ease.inOut(span(t, 0, 4));
+        stage.orbit(lerp(0.05, ex + 0.2, m), lerp(0.62, 1.0, m), 0, lerp(0.95, 0.72, m), lerp(0.38, 0.46, m), lerp(7.6, 5.4, m));
+        stage.draw();
+      };
+      await stage.compile();
+      host.render(host.clock.t);
+    } catch (error) {
+      console.error("[moteur] 3D setup failed", error);
+    }
+    host.ready();
+  </script>
+</template>

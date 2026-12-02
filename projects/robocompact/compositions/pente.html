@@ -1,0 +1,170 @@
+<template>
+  <!-- Pente: travelling latéral along the machine's side while the ground tilts to 61°.
+       The angle draws itself as an orange arc, the tracks rock (oscillating tracks). -->
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      background: #000;
+    }
+    #pente-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    #pente-head {
+      font-size: 180px;
+      color: var(--orange);
+    }
+  </style>
+  <div id="root" data-composition-id="pente" data-width="1080" data-height="1920">
+    <canvas id="pente-canvas" width="1080" height="1920"></canvas>
+    <div class="t-shade"></div>
+    <div class="t-block">
+      <span id="pente-kicker" class="t-kicker">Travail en pente</span>
+      <span id="pente-head" class="t-head">0°</span>
+      <span id="pente-sub" class="t-sub">dans toutes les directions</span>
+    </div>
+    <div class="t-block" style="top: 740px">
+      <span id="pente-badge" class="badge">Chenilles oscillantes</span>
+    </div>
+  </div>
+  <script type="importmap">
+    { "imports": { "three": "./assets/vendor/three.module.min.js", "robo3d": "./assets/js/robo3d.js", "mograph": "./assets/js/mograph.js", "extras": "./assets/js/extras.js" } }
+  </script>
+  <script>
+    (function () {
+      var ID = "pente";
+      var D = 4;
+      var clock = { t: 0 };
+      var host = { clock: clock, duration: D, render: null };
+      window.__hfScenes = window.__hfScenes || {};
+      window.__hfScenes[ID] = host;
+      window.__hf = window.__hf || {};
+      window.__hf.buildReady = window.__hf.buildReady || {};
+      window.__hf.buildReady[ID] = new Promise(function (resolve) {
+        host.ready = resolve;
+      });
+      var tl = gsap.timeline({ paused: true });
+      tl.to(clock, { t: D, duration: D, ease: "none", onUpdate: function () { if (host.render) host.render(clock.t); } }, 0);
+      tl.fromTo("#pente-kicker", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.4, ease: "power3.out" }, 0.1);
+      tl.fromTo("#pente-head", { opacity: 0, y: 40 }, { opacity: 1, y: 0, duration: 0.4, ease: "power3.out" }, 0.25);
+      // The counter follows the tilt (same cubic in-out as the 3D angle).
+      var angle = { v: 0 };
+      var head = document.getElementById("pente-head");
+      tl.fromTo(angle, { v: 0 }, { v: 61, duration: 2.2, ease: "power2.inOut", onUpdate: function () { head.textContent = Math.round(angle.v) + "°"; } }, 0.4);
+      tl.fromTo("#pente-sub", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.45, ease: "power3.out" }, 0.9);
+      tl.fromTo("#pente-badge", { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.4, ease: "power3.out" }, 2.45);
+      window.__timelines[ID] = tl;
+    })();
+  </script>
+  <script type="module">
+    import * as THREE from "three";
+    import { createStage, ease, span, lerp } from "robo3d";
+    import { makeMograph, highlightOutlines, ORANGE } from "mograph";
+
+    const host = window.__hfScenes.pente;
+    try {
+      const stage = await createStage(THREE, document.getElementById("pente-canvas"));
+      const { robo, scene, floor } = stage;
+      const P = robo.parts;
+      const mg = makeMograph(THREE);
+      await mg.ensureFont();
+      floor.floor.material.opacity = 0.45;
+      floor.glow.visible = false;
+
+      // The slope: a slab that tilts around a hinge behind the machine, carrying it.
+      const HINGE = -1.0;
+      const slope = new THREE.Group();
+      slope.position.set(HINGE, 0, 0);
+      scene.add(slope);
+      scene.remove(robo.root);
+      slope.add(robo.root);
+      robo.root.position.x -= HINGE;
+      const c = document.createElement("canvas");
+      c.width = 1024;
+      c.height = 512;
+      const g = c.getContext("2d");
+      g.fillStyle = "#14161a";
+      g.fillRect(0, 0, 1024, 512);
+      g.strokeStyle = "rgba(255,255,255,0.16)";
+      g.lineWidth = 3;
+      for (let i = 0; i <= 16; i++) {
+        g.beginPath();
+        g.moveTo((i / 16) * 1024, 0);
+        g.lineTo((i / 16) * 1024, 512);
+        g.stroke();
+      }
+      for (let i = 0; i <= 8; i++) {
+        g.beginPath();
+        g.moveTo(0, (i / 8) * 512);
+        g.lineTo(1024, (i / 8) * 512);
+        g.stroke();
+      }
+      const slabTex = new THREE.CanvasTexture(c);
+      slabTex.anisotropy = 8;
+      const slab = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 1.5), new THREE.MeshBasicMaterial({ map: slabTex }));
+      slab.rotation.x = -Math.PI / 2;
+      slab.position.set(0.95, -0.003, 0);
+      slope.add(slab);
+      const edge = mg.bar([-0.1, 0.002, 0.75], [2.0, 0.002, 0.75], 0.018, ORANGE);
+      edge.userData.set(1);
+      slope.add(edge);
+
+      // Angle graphics in the plane z = 0.8, centred on the hinge.
+      const angleGroup = new THREE.Group();
+      angleGroup.position.set(HINGE, 0.002, 0.8);
+      scene.add(angleGroup);
+      const ref = mg.bar([0, 0, 0], [2.6, 0, 0], 0.01, "#FFFFFF");
+      angleGroup.add(ref);
+      const arc = mg.arcBand(0.85, 0.035, ORANGE);
+      const fill = mg.sector(0.85, ORANGE, 0.16);
+      angleGroup.add(fill, arc);
+      const label = mg.textPlane("61°", { height: 0.16, color: ORANGE, weight: 800 });
+      angleGroup.add(label);
+
+      // The tracks' outlines light up orange while they rock.
+      const trackLines = highlightOutlines(THREE, P.tracks, "#8B939C", 0.85).material;
+      const lineGrey = new THREE.Color("#8B939C");
+      const lineOrange = new THREE.Color(ORANGE);
+      const MAX = THREE.MathUtils.degToRad(61);
+
+      host.render = (t) => {
+        const a = MAX * ease.inOut(span(t, 0.4, 2.6));
+        slope.rotation.z = a;
+        P.setTravel(0.45 * t);
+        // Oscillating tracks: the two tracks rock in opposition while climbing.
+        const env = span(t, 0.5, 0.9) * (1 - span(t, 2.1, 2.4)) + span(t, 2.45, 2.75);
+        const r = 0.08 * Math.sin(t * 9) * env;
+        const glow = ease.out(span(t, 2.45, 2.8));
+        trackLines.color.copy(lineGrey).lerp(lineOrange, glow);
+        trackLines.opacity = 0.85 + 0.15 * glow;
+        P.bogies[0].rotation.z = r;
+        P.bogies[1].rotation.z = -r;
+
+        ref.userData.set(ease.out(span(t, 0.2, 0.7)), 0.55);
+        arc.userData.set(0, a);
+        fill.userData.set(a);
+        const lo = ease.out(span(t, 2.55, 2.9));
+        label.position.set(Math.cos(a * 0.5) * 1.18, Math.sin(a * 0.5) * 1.18, 0);
+        label.material.opacity = lo;
+        label.scale.setScalar(0.7 + 0.3 * ease.outBack(span(t, 2.55, 2.95)));
+
+
+        // Travelling latéral: the camera slides along the side, rising with the slope.
+        const m = ease.inOut(span(t, 0, 4));
+        const cx = lerp(0.25, -0.8, m);
+        const cy = lerp(0.85, 1.45, m);
+        stage.look(cx, cy + 0.12, 8.6, cx, cy, 0);
+        stage.draw();
+      };
+      await stage.compile();
+      host.render(host.clock.t);
+    } catch (error) {
+      console.error("[pente] 3D setup failed", error);
+    }
+    host.ready();
+  </script>
+</template>

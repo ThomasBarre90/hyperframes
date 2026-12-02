@@ -1,0 +1,149 @@
+<template>
+  <!-- Équipements: travelling circulaire across the front while the attachments swap on the
+       lift frame, HEAD 100 first then the six tools of the brochure, each with a pulse ring. -->
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      background: #000;
+    }
+    #equipements-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    #equipements-names {
+      position: relative;
+      height: 200px;
+      margin-top: 14px;
+    }
+    .eq-name {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 0;
+      width: fit-content;
+      max-width: 100%;
+      margin: 0 auto;
+      font-weight: 900;
+      font-size: 84px;
+      line-height: 1.02;
+      letter-spacing: -0.02em;
+      color: #fff;
+    }
+    #equipements-count {
+      font-variant-numeric: tabular-nums;
+    }
+  </style>
+  <div id="root" data-composition-id="equipements" data-width="1080" data-height="1920">
+    <canvas id="equipements-canvas" width="1080" height="1920"></canvas>
+    <div class="t-shade"></div>
+    <div class="t-block">
+      <span id="equipements-kicker" class="t-kicker">Multifonctionnel</span>
+      <div id="equipements-names">
+        <span id="eq-name-1" class="eq-name">Barre de coupe</span>
+        <span id="eq-name-2" class="eq-name">Râteau andaineur</span>
+        <span id="eq-name-3" class="eq-name">Balai frontal</span>
+        <span id="eq-name-4" class="eq-name">Godet</span>
+        <span id="eq-name-5" class="eq-name">Rogneuse de souches</span>
+        <span id="eq-name-6" class="eq-name">Fraise à neige</span>
+      </div>
+      <span id="equipements-sub" class="t-sub">1 porte-outils, 6 équipements</span>
+    </div>
+  </div>
+  <script type="importmap">
+    { "imports": { "three": "./assets/vendor/three.module.min.js", "robo3d": "./assets/js/robo3d.js", "mograph": "./assets/js/mograph.js", "extras": "./assets/js/extras.js" } }
+  </script>
+  <script>
+    (function () {
+      var ID = "equipements";
+      var D = 7.3;
+      // When each attachment arrives (0 = HEAD 100 already mounted).
+      var SWAPS = [0, 0.4, 1.55, 2.7, 3.85, 5.0, 6.15];
+      var clock = { t: 0 };
+      var host = { clock: clock, duration: D, render: null, swaps: SWAPS };
+      window.__hfScenes = window.__hfScenes || {};
+      window.__hfScenes[ID] = host;
+      window.__hf = window.__hf || {};
+      window.__hf.buildReady = window.__hf.buildReady || {};
+      window.__hf.buildReady[ID] = new Promise(function (resolve) {
+        host.ready = resolve;
+      });
+      var tl = gsap.timeline({ paused: true });
+      tl.to(clock, { t: D, duration: D, ease: "none", onUpdate: function () { if (host.render) host.render(clock.t); } }, 0);
+      tl.fromTo("#equipements-kicker", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.35, ease: "power3.out" }, 0.05);
+      // HEAD 100 (index 0) is already named in the previous scene: names start with the tools.
+      SWAPS.forEach(function (at, i) {
+        if (i === 0) return;
+        var el = "#eq-name-" + i;
+        tl.fromTo(el, { opacity: 0, y: 36 }, { opacity: 1, y: 0, duration: 0.25, ease: "power3.out" }, at + 0.06);
+        if (i < SWAPS.length - 1) tl.to(el, { opacity: 0, y: -30, duration: 0.14, ease: "power2.in" }, SWAPS[i + 1] - 0.06);
+      });
+      tl.fromTo("#equipements-sub", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.4, ease: "power3.out" }, 0.5);
+      window.__timelines[ID] = tl;
+    })();
+  </script>
+  <script type="module">
+    import * as THREE from "three";
+    import { createStage, ease, span, lerp } from "robo3d";
+    import { makeMograph } from "mograph";
+    import { buildTools } from "extras";
+
+    const host = window.__hfScenes.equipements;
+    try {
+      const stage = await createStage(THREE, document.getElementById("equipements-canvas"));
+      const { robo, scene } = stage;
+      const P = robo.parts;
+      const mg = makeMograph(THREE);
+
+      const tools = buildTools(THREE, robo);
+      // Re-pivot the mower head on the lift frame so it scales in place like the tools.
+      const headPivot = new THREE.Group();
+      headPivot.position.set(0.5, 0, 0);
+      robo.root.add(headPivot);
+      robo.root.remove(P.head);
+      headPivot.add(P.head);
+      P.head.position.set(-0.5, 0, 0);
+      const order = [headPivot, tools.barre, tools.rateau, tools.balai, tools.godet, tools.rogneuse, tools.fraise];
+      for (const tool of order.slice(1)) {
+        tool.position.set(0.5, 0, 0);
+        robo.root.add(tool);
+      }
+      const ringX = stage.worldOf(robo.root, [0.78, 0, 0]).x;
+      const rings = host.swaps.map(() => {
+        const r = mg.pulseRing(0.25, 1.3, 0.03);
+        r.position.set(ringX, 0.005, 0);
+        scene.add(r);
+        return r;
+      });
+      const S = host.swaps;
+
+      host.render = (t) => {
+        order.forEach((tool, i) => {
+          const start = S[i];
+          const end = i + 1 < S.length ? S[i + 1] : 1e6;
+          const grow = i === 0 ? 1 : ease.outBack(span(t, start + 0.06, start + 0.36));
+          const shrink = 1 - ease.in(span(t, end - 0.02, end + 0.14));
+          const s = grow * shrink;
+          tool.scale.setScalar(Math.max(0.0001, s));
+          tool.visible = s > 0.002;
+          if (tool.userData.spinner) tool.userData.spinner.rotation.z = -t * 9;
+        });
+        P.hose.visible = headPivot.visible && headPivot.scale.x > 0.6;
+        rings.forEach((r, i) => r.userData.set(i === 0 ? 0 : span(t, S[i], S[i] + 0.7)));
+
+        // Travelling circulaire: from the front right three-quarter to the front left.
+        const m = ease.inOut(span(t, 0, host.duration));
+        stage.orbit(lerp(0.22, 0.35, m), 0.62, 0, lerp(-0.75, 1.15, m), lerp(0.42, 0.36, m), lerp(7.0, 7.1, m));
+        stage.draw();
+      };
+      await stage.compile();
+      host.render(host.clock.t);
+    } catch (error) {
+      console.error("[equipements] 3D setup failed", error);
+    }
+    host.ready();
+  </script>
+</template>

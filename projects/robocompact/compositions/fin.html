@@ -1,0 +1,64 @@
+<template>
+  <!-- Fin: roboCOMPACT wordmark wipes in, an orange rule draws, the Energreen mark and the
+       website follow. -->
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      background: #000;
+      font-family: var(--font-display);
+    }
+    #fin-logo {
+      position: absolute;
+      left: 130px;
+      width: 820px;
+      top: 470px;
+    }
+    #fin-rule {
+      position: absolute;
+      left: 390px;
+      width: 300px;
+      height: 6px;
+      top: 630px;
+      background: var(--orange);
+      transform-origin: 50% 50%;
+    }
+    #fin-energreen {
+      position: absolute;
+      left: 290px;
+      width: 500px;
+      height: 500px;
+      top: 660px;
+    }
+    #fin-url {
+      position: absolute;
+      left: 0;
+      right: 0;
+      width: fit-content;
+      margin: 0 auto;
+      top: 1170px;
+      text-align: center;
+      font-weight: 700;
+      font-size: 36px;
+      letter-spacing: 0.04em;
+      color: var(--orange);
+    }
+  </style>
+  <div id="root" data-composition-id="fin" data-width="1080" data-height="1920">
+    <img id="fin-logo" src="assets/logos/robocompact-blanc.png" alt="roboCOMPACT" />
+    <div id="fin-rule"></div>
+    <img id="fin-energreen" src="assets/logos/energreen-blanc.png" alt="Energreen" />
+    <div id="fin-url">energreenfrance.com</div>
+  </div>
+  <script>
+    (function () {
+      var tl = gsap.timeline({ paused: true });
+      tl.fromTo("#fin-logo", { opacity: 0, clipPath: "inset(0% 100% 0% 0%)", x: -40 }, { opacity: 1, clipPath: "inset(0% 0% 0% 0%)", x: 0, duration: 0.7, ease: "power3.out" }, 0.1);
+      tl.fromTo("#fin-rule", { scaleX: 0 }, { scaleX: 1, duration: 0.5, ease: "power3.inOut" }, 0.55);
+      tl.fromTo("#fin-energreen", { opacity: 0, y: 40, scale: 0.94 }, { opacity: 1, y: 0, scale: 1, duration: 0.6, ease: "power3.out" }, 0.8);
+      tl.fromTo("#fin-url", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.5, ease: "power3.out" }, 1.15);
+      tl.to({}, { duration: 0.01 }, 3.59);
+      window.__timelines["fin"] = tl;
+    })();
+  </script>
+</template>

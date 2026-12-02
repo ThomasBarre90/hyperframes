@@ -1,0 +1,136 @@
+<template>
+  <!-- Broyeur: travelling avant, a dive into the HEAD 100. The shell turns to an X-ray so
+       the rotor with its Y knives shows, spins up, and a curved arrow gives the direction. -->
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      background: #000;
+    }
+    #broyeur-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+  </style>
+  <div id="root" data-composition-id="broyeur" data-width="1080" data-height="1920">
+    <canvas id="broyeur-canvas" width="1080" height="1920"></canvas>
+    <div class="t-shade"></div>
+    <div class="t-block">
+      <span id="broyeur-kicker" class="t-kicker">Groupe de broyage</span>
+      <span id="broyeur-head" class="t-head">HEAD 100</span>
+      <span id="broyeur-sub" class="t-sub">Rotor avec couteaux en Y</span>
+    </div>
+    <div id="broyeur-pin" class="pin">
+      <div id="broyeur-callout" class="pin-label"><span class="badge">Couteaux en Y</span></div>
+    </div>
+  </div>
+  <script type="importmap">
+    { "imports": { "three": "./assets/vendor/three.module.min.js", "robo3d": "./assets/js/robo3d.js", "mograph": "./assets/js/mograph.js", "extras": "./assets/js/extras.js" } }
+  </script>
+  <script>
+    (function () {
+      var ID = "broyeur";
+      var D = 3.5;
+      var clock = { t: 0 };
+      var host = { clock: clock, duration: D, render: null };
+      window.__hfScenes = window.__hfScenes || {};
+      window.__hfScenes[ID] = host;
+      window.__hf = window.__hf || {};
+      window.__hf.buildReady = window.__hf.buildReady || {};
+      window.__hf.buildReady[ID] = new Promise(function (resolve) {
+        host.ready = resolve;
+      });
+      var tl = gsap.timeline({ paused: true });
+      tl.to(clock, { t: D, duration: D, ease: "none", onUpdate: function () { if (host.render) host.render(clock.t); } }, 0);
+      tl.fromTo("#broyeur-kicker", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.4, ease: "power3.out" }, 0.1);
+      tl.fromTo("#broyeur-head", { opacity: 0, y: 50 }, { opacity: 1, y: 0, duration: 0.5, ease: "power3.out" }, 0.22);
+      tl.fromTo("#broyeur-sub", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.45, ease: "power3.out" }, 1.3);
+      tl.fromTo("#broyeur-callout", { opacity: 0, x: -30 }, { opacity: 1, x: 0, duration: 0.4, ease: "power3.out" }, 2.2);
+      window.__timelines[ID] = tl;
+    })();
+  </script>
+  <script type="module">
+    import * as THREE from "three";
+    import { createStage, ease, span, lerp, pin } from "robo3d";
+    import { makeMograph, ownMaterials, ORANGE } from "mograph";
+
+    const host = window.__hfScenes.broyeur;
+    try {
+      const stage = await createStage(THREE, document.getElementById("broyeur-canvas"));
+      const { robo, scene } = stage;
+      const P = robo.parts;
+      const mg = makeMograph(THREE);
+
+      // X-ray: the head shell gets its own materials so only it fades.
+      const shell = ownMaterials(P.headShell);
+      const solids = shell.filter((m) => !m.isLineBasicMaterial);
+      const lines = shell.filter((m) => m.isLineBasicMaterial);
+      const lineFrom = lines.map((m) => m.color.clone());
+      const lineTo = new THREE.Color("#FFB36B");
+      solids.forEach((m) => {
+        m.transparent = true;
+        m.depthWrite = false;
+      });
+      P.rotor.visible = true;
+
+      const rotorWorld = stage.worldOf(P.rotor);
+      const spin = mg.curvedArrow(0.17, Math.PI * 1.35, { width: 0.022, start: Math.PI * 0.4 });
+      spin.position.set(rotorWorld.x, rotorWorld.y, 0.66);
+      spin.scale.x = -1; // clockwise seen from this side, like the rotor
+      scene.add(spin);
+      const dot = mg.dot(0.018);
+      scene.add(dot);
+
+      // Rotor angle: ramps up to full speed, then constant (integral of the speed ramp).
+      const W = 14;
+      const rotorAngle = (t) => {
+        const t0 = 0.9;
+        const ramp = 0.7;
+        if (t <= t0) return 0;
+        if (t <= t0 + ramp) {
+          const u = (t - t0) / ramp;
+          return (W * ramp * u * u) / 2;
+        }
+        return (W * ramp) / 2 + W * (t - t0 - ramp);
+      };
+
+      host.render = (t) => {
+        const xray = ease.inOut(span(t, 0.55, 1.3));
+        solids.forEach((m) => (m.opacity = lerp(1, 0.13, xray)));
+        lines.forEach((m, i) => {
+          m.color.copy(lineFrom[i]).lerp(lineTo, xray);
+          m.opacity = 0.85;
+        });
+        const angle = rotorAngle(t);
+        P.rotor.rotation.z = -angle;
+        spin.userData.set(ease.out(span(t, 1.3, 1.8)), 1, angle * 0.15);
+
+        // A fixed point on top of the rotor (head frame, so it does not spin with it).
+        const knife = stage.worldOf(P.head, [0.72, 0.29, 0.35]);
+        dot.position.copy(knife);
+        dot.userData.set(ease.outBack(span(t, 2.05, 2.3)), 1, t > 2.3 ? ((t - 2.3) / 0.6) % 1 : 0);
+
+        // Travelling avant: dive from the whole machine into the mower head.
+        const m = ease.inOut(span(t, 0, 3.5));
+        stage.orbit(
+          lerp(0.15, rotorWorld.x, m),
+          lerp(0.58, 0.42, m),
+          lerp(0, 0.1, m),
+          lerp(0.62, 1.0, m),
+          lerp(0.36, 0.2, m),
+          lerp(6.8, 2.7, m),
+        );
+        stage.draw();
+        pin(document.getElementById("broyeur-pin"), stage.project(knife), 40, -90);
+      };
+      await stage.compile();
+      host.render(host.clock.t);
+    } catch (error) {
+      console.error("[broyeur] 3D setup failed", error);
+    }
+    host.ready();
+  </script>
+</template>
