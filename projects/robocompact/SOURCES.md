@@ -25,3 +25,15 @@ for i in 1 2 3 4 5; do
     -c:a aac -b:a 192k assets/video/plan$i.mp4
 done
 ```
+
+Voix off : enregistrement ElevenLabs envoyé par le client dans la conversation
+(`ElevenLabs_2026-12-02T16_42_46_Tenko_-_Young_and_Storyteller_pvc_s50_sim75_v4.mp3`, 37,6 s)
+→ `assets/voice/voix-off.mp3`, puis normalisé :
+
+```bash
+ffmpeg -i assets/voice/voix-off.mp3 -af "loudnorm=I=-16:TP=-1.5:LRA=11" -ar 48000 \
+  -c:a libmp3lame -b:a 192k assets/voice/voix-off-16lufs.mp3
+```
+
+Les phrases sont découpées aux pauses de l'enregistrement (`silencedetect=noise=-35dB:d=0.12`)
+et placées une par une dans `index.html` (`vo-1` … `vo-8`).
