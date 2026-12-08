@@ -26,7 +26,7 @@ export const EDGE = {
 };
 
 export function makeKit(THREE) {
-  const gradientData = new Uint8Array([70, 140, 205, 255]);
+  const gradientData = new Uint8Array([70, 120, 170, 215, 255]);
   const gradientMap = new THREE.DataTexture(gradientData, gradientData.length, 1, THREE.RedFormat);
   gradientMap.minFilter = THREE.NearestFilter;
   gradientMap.magFilter = THREE.NearestFilter;
