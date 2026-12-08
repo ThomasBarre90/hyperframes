@@ -1,11 +1,13 @@
 // Alphetta, stylised but faithful to the photos: rounded, chamfered shapes, tapered arm sections, working
 // rams, tractor tyres. Units are metres. +X forward (cab and front tool), +Y up, +Z the
 // machine's right side. From the photos and brochure: 4.42 m long, 2.30 m wide, 2.65 m
-// wheelbase, 445/65 R22.5 tyres; cab on the left; arm pivot just left of the centre line,
-// working on the right; front flail mower offset to the right.
+// wheelbase, 445/65 R22.5 tyres; cab centred over the front axle; arm pivot on the centre line,
+// just behind the cab, working on the right; front flail mower offset to the right.
 //
 // buildAlphetta(THREE, kit, images) returns { root, parts }. Scenes pose it through
 // parts.setSteer, parts.setTravel, parts.setArm and parts.cabPivot / hood / engine / front.
+
+import { createStage, loadImage } from "./core3d.js";
 
 export const AXLE_FRONT = 1.15;
 export const AXLE_REAR = -1.5;
@@ -761,7 +763,7 @@ export async function buildAlphetta(THREE, kit, images = {}) {
   const fmotor = add(F, wheelGeo(0.07, 0.14, 18), M.steelDark, EDGE.steel);
   fmotor.position.set(2.88, 0.36, MZ[1] + 0.09);
 
-  // ---------- side arm (T6.5): pivot just left of centre, works on the right ----------
+  // ---------- side arm (T6.5): pivot on the centre line, works on the right ----------
   // Built in the arm's own vertical plane: local +X is the reach direction, +Y up.
   const A = (parts.arm = {});
   A.slew = new THREE.Group();
@@ -897,6 +899,22 @@ export async function buildAlphetta(THREE, kit, images = {}) {
     EDGE.steel,
     40,
   );
+  // The tool hangs from the rotator and turns about the head's vertical axis (up to 180°).
+  // Tools: NEW SPEED flail head (default), saw bar (lamier) and cutter bar. Each one names
+  // three hose anchors in its own frame: over the head, down its far end, into its motor.
+  A.tool = new THREE.Group();
+  A.head.add(A.tool);
+  const flail = new THREE.Group();
+  const saw = new THREE.Group();
+  const cutter = new THREE.Group();
+  A.tool.add(flail, saw, cutter);
+  A.tools = { flail, saw, cutter };
+  A.current = "flail";
+  flail.userData.hose = [
+    [0.6, 0.3, 0.18],
+    [1.0, -0.25, 0.05],
+    [0.93, -0.74, 0.0],
+  ];
   // NEW SPEED 150 flail head: its length runs along the arm (rotor along local X).
   const headSec = [
     [-0.33, -1.0],
@@ -907,10 +925,10 @@ export async function buildAlphetta(THREE, kit, images = {}) {
     [-0.25, -0.56],
     [-0.37, -0.74],
   ];
-  soft(A.head, slabZY(headSec, -0.75, 0.75, 0.07, 0.02), M.charcoal);
+  soft(flail, slabZY(headSec, -0.75, 0.75, 0.07, 0.02), M.charcoal);
   for (const x of [-0.765, 0.765]) {
     soft(
-      A.head,
+      flail,
       slabZY(
         headSec.map(([z, y]) => [z * 1.06, y - 0.02]),
         x - 0.02,
@@ -921,7 +939,7 @@ export async function buildAlphetta(THREE, kit, images = {}) {
       M.black,
     );
     const hubG = add(
-      A.head,
+      flail,
       new THREE.CylinderGeometry(0.07, 0.07, 0.06, 18).rotateZ(Math.PI / 2),
       M.steel,
       EDGE.steel,
@@ -930,7 +948,7 @@ export async function buildAlphetta(THREE, kit, images = {}) {
     hubG.position.set(x + Math.sign(x) * 0.03, -0.8, 0);
   }
   const hroller = add(
-    A.head,
+    flail,
     new THREE.CylinderGeometry(0.08, 0.08, 1.46, 20).rotateZ(Math.PI / 2),
     M.steelDark,
     EDGE.steel,
@@ -938,26 +956,89 @@ export async function buildAlphetta(THREE, kit, images = {}) {
   );
   hroller.position.set(0, -0.92, -0.3);
   const hmotor = add(
-    A.head,
+    flail,
     new THREE.CylinderGeometry(0.07, 0.07, 0.16, 18).rotateZ(Math.PI / 2),
     M.steelDark,
     EDGE.steel,
     40,
   );
   hmotor.position.set(0.86, -0.8, 0);
-  soft(A.head, sbox(-0.18, 0.18, -0.52, -0.46, -0.12, 0.12, 0.02, 0.008), M.steel, EDGE.steel);
-  // Hose from the boom to the head motor: rebuilt on every pose so it follows the
-  // telescope and the head, arcing over the head and down to the motor at its far end.
+  soft(flail, sbox(-0.18, 0.18, -0.52, -0.46, -0.12, 0.12, 0.02, 0.008), M.steel, EDGE.steel);
+
+  // Saw bar (lamier): an orange beam along the arm carrying four toothed discs.
+  saw.userData.hose = [
+    [0.55, 0.3, 0.18],
+    [0.92, -0.2, 0.05],
+    [0.86, -0.46, 0.0],
+  ];
+  soft(saw, sbox(-0.16, 0.16, -0.56, -0.46, -0.12, 0.12, 0.02, 0.008), M.steel, EDGE.steel);
+  soft(saw, sbox(-1.0, 1.0, -0.66, -0.56, -0.08, 0.08, 0.03, 0.01), M.orange, EDGE.orange);
+  const teeth = new THREE.Shape();
+  for (let i = 0; i < 56; i++) {
+    const a = (i / 56) * Math.PI * 2;
+    const r = i % 2 === 0 ? 0.25 : 0.215;
+    if (i === 0) teeth.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+    else teeth.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+  }
+  teeth.closePath();
+  const discGeo = new THREE.ExtrudeGeometry(teeth, { depth: 0.014, bevelEnabled: false });
+  discGeo.rotateX(Math.PI / 2);
+  [-0.72, -0.24, 0.24, 0.72].forEach((x, i) => {
+    const disc = add(saw, discGeo, M.steel, EDGE.steel, 30);
+    disc.position.set(x, i % 2 === 0 ? -0.69 : -0.715, 0);
+    const hub = add(saw, new THREE.CylinderGeometry(0.06, 0.06, 0.06, 16), M.black, null);
+    hub.position.set(x, -0.69, 0);
+  });
+  const sawMotor = add(
+    saw,
+    new THREE.CylinderGeometry(0.07, 0.07, 0.16, 18),
+    M.steelDark,
+    EDGE.steel,
+    40,
+  );
+  sawMotor.position.set(0.86, -0.5, 0);
+
+  // Cutter bar (barre de coupe): a long finger bar, its fingers pointing in the direction of
+  // travel (local -Z), with the orange drive box at the outer end.
+  cutter.userData.hose = [
+    [0.55, 0.3, 0.18],
+    [0.85, -0.15, 0.05],
+    [0.78, -0.44, 0.0],
+  ];
+  soft(cutter, sbox(-0.16, 0.16, -0.56, -0.46, -0.12, 0.12, 0.02, 0.008), M.steel, EDGE.steel);
+  soft(cutter, sbox(0.55, 0.98, -0.64, -0.46, -0.15, 0.15, 0.04, 0.012), M.orange, EDGE.orange);
+  soft(cutter, sbox(-1.2, 1.0, -0.67, -0.62, -0.05, 0.09, 0.015, 0.005), M.steelDark, EDGE.steel);
+  soft(cutter, sbox(-1.2, 1.0, -0.66, -0.63, -0.09, -0.05, 0.01, 0.004), M.steel);
+  const fingerGeo = new THREE.ConeGeometry(0.028, 0.16, 4).rotateX(-Math.PI / 2);
+  for (let x = -1.16; x < 0.98; x += 0.08) {
+    const f = add(cutter, fingerGeo, M.steel, null);
+    f.position.set(x, -0.645, -0.13);
+  }
+  saw.visible = false;
+  cutter.visible = false;
+
+  // Hose from the boom to the tool motor: rebuilt on every pose so it follows the
+  // telescope, the head and the rotator, arcing over the head and down to the motor.
   const hose = add(A.boom2, new THREE.BufferGeometry(), M.black, null);
   const hosePts = [new V3(), new V3(), new V3(), new V3(), new V3()];
   const updateHose = () => {
+    const tool = A.tools[A.current];
+    const [h0, h1, h2] = tool.userData.hose;
     hosePts[0].set(L2 - 0.3, 0.2, 0.17);
     hosePts[1].set(L2 + 0.25, 0.55, 0.2);
-    toFrame(A.boom2, A.head, [0.6, 0.3, 0.18], hosePts[2]);
-    toFrame(A.boom2, A.head, [1.0, -0.25, 0.05], hosePts[3]);
-    toFrame(A.boom2, A.head, [0.93, -0.74, 0.0], hosePts[4]);
+    toFrame(A.boom2, tool, h0, hosePts[2]);
+    toFrame(A.boom2, tool, h1, hosePts[3]);
+    toFrame(A.boom2, tool, h2, hosePts[4]);
     hose.geometry.dispose();
     hose.geometry = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(hosePts), 56, 0.045, 10);
+  };
+  // Show one tool ("flail", "saw" or "cutter") and turn it on the rotator (radians).
+  parts.setTool = (name, rotation = 0) => {
+    A.current = name;
+    for (const [key, group] of Object.entries(A.tools)) group.visible = key === name;
+    A.tool.rotation.y = rotation;
+    root.updateMatrixWorld(true);
+    updateHose();
   };
 
   const tmpA = new V3();
@@ -1024,4 +1105,12 @@ export function armNameCanvas() {
   g.font = 'italic 800 96px "Montserrat", sans-serif';
   g.fillText("ALPHETTA T6.5", 20, 100);
   return c;
+}
+
+// One call per scene: fonts and logo first, then a stage holding the Alphetta.
+export async function alphettaStage(THREE, canvas, opts = {}) {
+  await document.fonts.load('italic 800 96px "Montserrat"');
+  const alphettaLogo = await loadImage("assets/logos/alphetta-blanc.png");
+  const build = (T, kit) => buildAlphetta(T, kit, { alphettaLogo, armName: armNameCanvas() });
+  return createStage(THREE, canvas, build, { fov: 32, ...opts });
 }

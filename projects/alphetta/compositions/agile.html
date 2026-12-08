@@ -1,0 +1,226 @@
+<template>
+  <!-- Agile: seen from above (plongée), in three moves. 1) 4×4: the four wheels light up and
+       push forward. 2) Four-wheel steering: front and rear axles steer in opposite directions
+       and the machine drives a full turn while the outer wheel draws the 3,79 m radius circle
+       (the camera pulls back to take it in). 3) Crab steering: all four wheels steer the same
+       way and the machine moves diagonally without turning its body. -->
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      background: #000;
+    }
+    #agile-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+  </style>
+  <div id="root" data-composition-id="agile" data-width="1080" data-height="1920">
+    <canvas id="agile-canvas" width="1080" height="1920"></canvas>
+    <div class="t-shade"></div>
+    <div id="agile-block-1" class="t-block">
+      <span id="agile-kicker-1" class="t-kicker">Transmission</span>
+      <span id="agile-head-1" class="t-head">4×4</span>
+      <span id="agile-sub-1" class="t-sub">4 roues motrices permanentes</span>
+    </div>
+    <div id="agile-block-2" class="t-block">
+      <span id="agile-kicker-2" class="t-kicker">4 roues directrices</span>
+      <span id="agile-head-2" class="t-head">R 3,79 m</span>
+      <span id="agile-sub-2" class="t-sub">Rayon de braquage</span>
+    </div>
+    <div id="agile-block-3" class="t-block">
+      <span id="agile-kicker-3" class="t-kicker">4 roues directrices</span>
+      <span id="agile-head-3" class="t-head">En crabe</span>
+      <span id="agile-sub-3" class="t-sub">Les 4 roues dans le même sens</span>
+    </div>
+  </div>
+  <script type="importmap">
+    { "imports": { "three": "./assets/vendor/three.module.min.js", "core3d": "./assets/js/core3d.js", "alphetta": "./assets/js/alphetta.js", "mograph": "./assets/js/mograph.js" } }
+  </script>
+  <script>
+    (function () {
+      var ID = "agile";
+      var D = 8.4375;
+      var clock = { t: 0 };
+      var host = { clock: clock, duration: D, render: null };
+      window.__hfScenes = window.__hfScenes || {};
+      window.__hfScenes[ID] = host;
+      window.__hf = window.__hf || {};
+      window.__hf.buildReady = window.__hf.buildReady || {};
+      window.__hf.buildReady[ID] = new Promise(function (resolve) {
+        host.ready = resolve;
+      });
+      var tl = gsap.timeline({ paused: true });
+      tl.to(clock, { t: D, duration: D, ease: "none", onUpdate: function () { if (host.render) host.render(clock.t); } }, 0);
+      // One title per move: in, hold, out upwards.
+      [
+        [1, 0.15, 2.45],
+        [2, 2.7, 5.45],
+        [3, 5.7, null],
+      ].forEach(function (b) {
+        var n = b[0];
+        tl.fromTo("#agile-kicker-" + n, { autoAlpha: 0, y: 30 }, { autoAlpha: 1, y: 0, duration: 0.4, ease: "power3.out" }, b[1]);
+        tl.fromTo("#agile-head-" + n, { autoAlpha: 0, y: 50 }, { autoAlpha: 1, y: 0, duration: 0.5, ease: "power3.out" }, b[1] + 0.12);
+        tl.fromTo("#agile-sub-" + n, { autoAlpha: 0, y: 30 }, { autoAlpha: 1, y: 0, duration: 0.45, ease: "power3.out" }, b[1] + 0.3);
+        if (b[2] !== null) tl.to(["#agile-kicker-" + n, "#agile-head-" + n, "#agile-sub-" + n], { autoAlpha: 0, y: -40, duration: 0.25, ease: "power2.in" }, b[2]);
+      });
+      window.__timelines[ID] = tl;
+    })();
+  </script>
+  <script type="module">
+    import * as THREE from "three";
+    import { ease, span, lerp } from "core3d";
+    import { alphettaStage, AXLE_FRONT, AXLE_REAR, TRACK } from "alphetta";
+    import { makeMograph, highlightOutlines, ORANGE } from "mograph";
+
+    const host = window.__hfScenes.agile;
+    try {
+      const stage = await alphettaStage(THREE, document.getElementById("agile-canvas"));
+      const { machine, scene } = stage;
+      const P = machine.parts;
+      const mg = makeMograph(THREE);
+      await mg.ensureFont();
+      P.setArm(P.POSES.transport);
+      const root = machine.root;
+
+      // Wheels: bright outlines and a pulse each for the 4×4 move.
+      const glow = P.wheels.map((w) => highlightOutlines(THREE, w.steer, ORANGE, 0));
+      const pulses = P.wheels.map(() => {
+        const r = mg.pulseRing(0.5, 1.5, 0.05);
+        scene.add(r);
+        return r;
+      });
+      const pushes = P.wheels.map(() => {
+        const a = mg.arrow([0, 0, 0], [1.3, 0, 0], { thickness: 0.07, head: 0.16 });
+        scene.add(a);
+        return a;
+      });
+
+      // Turning geometry: wheelbase midpoint, centre of the turn 2.40 m to the left; the
+      // outer tyre edge then runs on the 3,79 m radius.
+      const MID = (AXLE_FRONT + AXLE_REAR) / 2;
+      const RC = 2.4;
+      const R = 3.79;
+      const C = new THREE.Vector3(0, 0.012, -RC);
+      const flat = (o) => {
+        o.rotation.x = Math.PI / 2;
+        o.position.copy(C);
+        scene.add(o);
+        return o;
+      };
+      const circle = flat(mg.arcBand(R, 0.09, ORANGE));
+      const disc = flat(mg.sector(R, ORANGE, 0.1));
+      const centre = mg.dot(0.09);
+      centre.position.copy(C);
+      scene.add(centre);
+      const a0 = Math.atan2(RC + TRACK + 0.22, AXLE_FRONT - MID);
+      const radius = mg.bar([C.x, 0.015, C.z], [C.x + Math.cos(a0) * R, 0.015, C.z + Math.sin(a0) * R], 0.05, "#FFFFFF");
+      scene.add(radius);
+      const rLabel = mg.textPlane("R 3,79 m", { height: 0.42, color: "#FFFFFF", weight: 800 });
+      rLabel.rotation.set(-Math.PI / 2, 0, -Math.PI / 2);
+      rLabel.position.set(C.x + 0.12, 0.02, C.z + 1.8);
+      scene.add(rLabel);
+
+      // Crab: the diagonal path and the body's unchanged heading.
+      const CRAB = 0.42;
+      const CRAB_LEN = 5.2;
+      const dir = new THREE.Vector3(Math.cos(CRAB), 0, -Math.sin(CRAB));
+      // Two arrows ride beside the machine along the diagonal; a trail marks the way it came.
+      const sideArrows = [-1, 1].map(() => {
+        const a = mg.arrow([0, 0, 0], [dir.x * 2.1, 0, dir.z * 2.1], { thickness: 0.1, head: 0.24 });
+        scene.add(a);
+        return a;
+      });
+      const trail = new THREE.Mesh(new THREE.PlaneGeometry(1, 2.3), mg.basic(ORANGE, { opacity: 0.18 }));
+      trail.rotation.set(-Math.PI / 2, 0, CRAB);
+      scene.add(trail);
+
+      const yAxis = new THREE.Vector3(0, 1, 0);
+      const midOff = new THREE.Vector3(MID, 0, 0);
+      const place = (mid, yaw) => {
+        root.rotation.y = yaw;
+        const off = midOff.clone().applyAxisAngle(yAxis, yaw);
+        root.position.set(mid.x - off.x, 0, mid.z - off.z);
+      };
+
+      host.render = (t) => {
+        // 1) 4×4: drive in, every wheel lit and pushing.
+        const inA = 1 - ease.out(span(t, 0, 2.55));
+        const sA = -4.2 * inA * inA;
+        let mid = new THREE.Vector3(sA, 0, 0);
+        let yaw = 0;
+        let travel = sA;
+        const lit = span(t, 0.5, 0.8) * (1 - span(t, 2.3, 2.6));
+        glow.forEach((g) => (g.material.opacity = lit));
+        P.wheels.forEach((w, i) => {
+          pulses[i].userData.set(span(t, 0.55 + i * 0.12, 1.45 + i * 0.12));
+          const show = span(t, 0.7, 0.9) * (1 - span(t, 2.2, 2.45));
+          pushes[i].userData.set(ease.out(span(t, 0.7 + i * 0.08, 1.2 + i * 0.08)), show);
+        });
+
+        // 2) Four-wheel steering, one full turn to the left.
+        const steerIn = ease.inOut(span(t, 2.55, 2.85)) * (1 - ease.inOut(span(t, 5.25, 5.55)));
+        const turn = ease.inOut(span(t, 2.8, 5.35));
+        const theta = Math.PI * 2 * turn;
+        if (t > 2.55) {
+          mid = new THREE.Vector3(C.x + Math.sin(theta) * RC, 0, C.z + Math.cos(theta) * RC);
+          yaw = theta;
+          travel = RC * theta;
+        }
+        const show2 = span(t, 2.75, 3.0) * (1 - span(t, 5.5, 5.85));
+        circle.userData.set(a0 - theta, theta, show2);
+        disc.userData.set(Math.PI * 2 * span(t, 5.0, 5.4), 0.1 * show2);
+        centre.userData.set(ease.outBack(span(t, 2.7, 2.95)), show2, span(t, 2.95, 3.6));
+        const rIn = span(t, 3.6, 4.0) * show2;
+        radius.userData.set(ease.out(span(t, 3.6, 4.0)), rIn);
+        rLabel.material.opacity = span(t, 3.85, 4.15) * show2;
+        rLabel.visible = rLabel.material.opacity > 0.001;
+
+        // 3) Crab: all wheels the same way, the body slides diagonally.
+        const crabIn = ease.inOut(span(t, 5.6, 5.95));
+        const crab = ease.inOut(span(t, 6.0, 8.0));
+        if (t > 5.6) {
+          mid = new THREE.Vector3(dir.x * CRAB_LEN * crab, 0, dir.z * CRAB_LEN * crab);
+          yaw = 0;
+          travel = RC * Math.PI * 2 + CRAB_LEN * crab;
+        }
+        const showC = span(t, 5.9, 6.2);
+        sideArrows.forEach((a, i) => {
+          const s = i ? 1 : -1;
+          // Left of the body, and far enough right that the arrow clears it as it slants left.
+          a.position.set(mid.x + MID - 0.5, 0.03, mid.z + (s < 0 ? -1.6 : 2.55));
+          a.userData.set(ease.out(span(t, 5.9, 6.4)), showC);
+        });
+        const len = CRAB_LEN * crab;
+        trail.scale.x = Math.max(0.001, len);
+        trail.position.set(MID + (dir.x * len) / 2, 0.012, (dir.z * len) / 2);
+        trail.material.opacity = 0.18 * showC;
+        trail.visible = len > 0.01;
+
+        place(mid, yaw);
+        const steer = 0.55 * steerIn;
+        P.setSteer(t > 5.6 ? CRAB * crabIn : steer, t > 5.6 ? CRAB * crabIn : -steer);
+        P.setTravel(travel);
+        pulses.forEach((r, i) => r.position.copy(stage.worldOf(P.wheels[i].steer, [0, -0.56, 0])));
+        pushes.forEach((a, i) => a.position.copy(stage.worldOf(P.wheels[i].steer, [0.45, -0.5, P.wheels[i].side * 0.45])));
+
+        // Plongée: close on the machine, back to frame the circle, then over the crab path.
+        const k1 = ease.inOut(span(t, 2.3, 3.4));
+        const k2 = ease.inOut(span(t, 5.3, 6.2));
+        const follow = crab * CRAB_LEN;
+        const focus = new THREE.Vector3(lerp(lerp(sA + 0.3, C.x, k1), 0.3 + dir.x * follow, k2), 0, lerp(lerp(0.4, C.z, k1), 0.2 + dir.z * follow, k2));
+        const dist = lerp(lerp(19, 30, k1), 21, k2);
+        stage.orbit(focus.x + 0.09 * dist, 0, focus.z, Math.PI, 1.3, dist);
+        stage.draw();
+      };
+      await stage.compile();
+      host.render(host.clock.t);
+    } catch (error) {
+      console.error("[agile] 3D setup failed", error);
+    }
+    host.ready();
+  </script>
+</template>

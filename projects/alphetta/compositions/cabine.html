@@ -1,0 +1,139 @@
+<template>
+  <!-- Cabine: travelling circulaire around the cab. The suspended cab turns 40° towards the arm
+       while an angle sector fills on its roof and the title counts up to 40°; then a radar
+       sweep circles the cab: panoramic glazing, visibility all around. -->
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      background: #000;
+    }
+    #cabine-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    #cabine-head {
+      font-variant-numeric: tabular-nums;
+    }
+    #cabine-badge-row {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 1640px;
+      text-align: center;
+    }
+  </style>
+  <div id="root" data-composition-id="cabine" data-width="1080" data-height="1920">
+    <canvas id="cabine-canvas" width="1080" height="1920"></canvas>
+    <div class="t-shade"></div>
+    <div class="t-block">
+      <span id="cabine-kicker" class="t-kicker">Cabine suspendue</span>
+      <span id="cabine-head" class="t-head">0°</span>
+      <span id="cabine-sub" class="t-sub">Rotative et panoramique</span>
+    </div>
+    <div id="cabine-badge-row"><span id="cabine-badge" class="badge">Visibilité à 360°</span></div>
+  </div>
+  <script type="importmap">
+    { "imports": { "three": "./assets/vendor/three.module.min.js", "core3d": "./assets/js/core3d.js", "alphetta": "./assets/js/alphetta.js", "mograph": "./assets/js/mograph.js" } }
+  </script>
+  <script>
+    (function () {
+      var ID = "cabine";
+      var D = 4.6875;
+      var clock = { t: 0 };
+      var host = { clock: clock, duration: D, render: null };
+      window.__hfScenes = window.__hfScenes || {};
+      window.__hfScenes[ID] = host;
+      window.__hf = window.__hf || {};
+      window.__hf.buildReady = window.__hf.buildReady || {};
+      window.__hf.buildReady[ID] = new Promise(function (resolve) {
+        host.ready = resolve;
+      });
+      var tl = gsap.timeline({ paused: true });
+      tl.to(clock, { t: D, duration: D, ease: "none", onUpdate: function () { if (host.render) host.render(clock.t); } }, 0);
+      tl.fromTo("#cabine-kicker", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.4, ease: "power3.out" }, 0.15);
+      tl.fromTo("#cabine-head", { opacity: 0, y: 50 }, { opacity: 1, y: 0, duration: 0.5, ease: "power3.out" }, 0.28);
+      tl.fromTo("#cabine-sub", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.45, ease: "power3.out" }, 1.0);
+      tl.fromTo("#cabine-badge", { opacity: 0, scale: 0.6 }, { opacity: 1, scale: 1, duration: 0.4, ease: "back.out(2)" }, 2.75);
+      window.__timelines[ID] = tl;
+    })();
+  </script>
+  <script type="module">
+    import * as THREE from "three";
+    import { ease, span, lerp } from "core3d";
+    import { alphettaStage } from "alphetta";
+    import { makeMograph, ORANGE } from "mograph";
+
+    const host = window.__hfScenes.cabine;
+    try {
+      const stage = await alphettaStage(THREE, document.getElementById("cabine-canvas"));
+      const { machine, scene } = stage;
+      const P = machine.parts;
+      const mg = makeMograph(THREE);
+      // Arm raised close on the right, head in the air: the cab turns towards it.
+      P.setArm({ slew: -Math.PI / 2, boom1: 0.7, boom2: -1.7, tele: 0, head: 1.0 });
+      const pivot = stage.worldOf(P.cabPivot);
+      const ROOF = 3.0;
+      const MAX = 40;
+
+      // Angle on the roof: a 0° reference, the swept sector and its rim, lying flat and
+      // turning from the front (+X) towards the arm (+Z), as the cab does.
+      const flat = (o, y) => {
+        o.rotation.x = Math.PI / 2;
+        o.position.set(pivot.x, y, pivot.z);
+        scene.add(o);
+        return o;
+      };
+      const sector = flat(mg.sector(1.55, ORANGE, 0.3), ROOF);
+      const rim = flat(mg.arcBand(1.55, 0.05, ORANGE), ROOF + 0.005);
+      const ref = mg.bar([pivot.x, ROOF + 0.01, pivot.z], [pivot.x + 1.75, ROOF + 0.01, pivot.z], 0.02, "#FFFFFF");
+      const heading = mg.bar([0, 0, 0], [1.75, 0, 0], 0.03, ORANGE);
+      heading.position.set(pivot.x, ROOF + 0.012, pivot.z);
+      scene.add(ref, heading);
+
+      // Visibility: a radar sweep around the cab at eye height, then its full rim.
+      const EYE = 2.25;
+      const sweep = flat(mg.sector(4.2, ORANGE, 0.14), EYE);
+      const sweepRim = flat(mg.arcBand(4.2, 0.05, ORANGE), EYE);
+      const ring = mg.pulseRing(1.2, 5.5, 0.012);
+      ring.position.set(pivot.x, EYE, pivot.z);
+      scene.add(ring);
+      const head = document.getElementById("cabine-head");
+      
+      host.render = (t) => {
+        const turn = ease.inOut(span(t, 0.6, 2.1));
+        const deg = MAX * turn;
+        P.setCab(deg);
+        const a = (deg * Math.PI) / 180;
+        const fade = 1 - span(t, 3.9, 4.4);
+        sector.userData.set(a, 0.3 * fade);
+        rim.userData.set(0, a, fade);
+        ref.userData.set(ease.out(span(t, 0.45, 0.75)), 0.8 * fade);
+        heading.rotation.y = -a;
+        heading.userData.set(ease.out(span(t, 0.45, 0.75)), fade);
+        head.textContent = `${Math.round(deg)}°`;
+
+        // Radar sweep from the cab's new heading, once around.
+        const s = ease.inOut(span(t, 2.4, 3.7));
+        const so = 1 - span(t, 4.0, 4.5);
+        sweep.userData.set(Math.PI * 2 * s, 0.14 * so);
+        sweep.rotation.z = a;
+        sweepRim.userData.set(a, Math.PI * 2 * s, so);
+        ring.userData.set(span(t, 3.6, 4.6));
+
+        // Travelling circulaire: front left to front right, looking down on the roof.
+        const m = ease.inOut(span(t, 0, host.duration));
+        stage.orbit(lerp(0.6, 0.4, m), lerp(3.6, 3.4, m), lerp(1.4, 1.2, m), lerp(-0.85, 0.45, m), lerp(0.62, 0.52, m), lerp(19, 20, m));
+        stage.draw();
+      };
+      await stage.compile();
+      host.render(host.clock.t);
+    } catch (error) {
+      console.error("[cabine] 3D setup failed", error);
+    }
+    host.ready();
+  </script>
+</template>

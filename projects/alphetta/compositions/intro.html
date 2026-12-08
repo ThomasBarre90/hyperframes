@@ -1,0 +1,121 @@
+<template>
+  <!-- Intro: an orange light sheet scans the Alphetta into existence from the rear hood to the
+       front mower (outlines first, then the solid), arm folded for the road, while the camera
+       circles from the right side to the front three-quarter view (travelling circulaire).
+       Then the ALPHETTA logo lands on the music's drop, with the tagline. -->
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      background: #000;
+    }
+    #intro-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    #intro-logo {
+      display: block;
+      width: 696px;
+      margin: 0 auto;
+    }
+    #intro-block {
+      top: 330px;
+    }
+    #intro-sub {
+      font-size: 37px;
+    }
+  </style>
+  <div id="root" data-composition-id="intro" data-width="1080" data-height="1920">
+    <canvas id="intro-canvas" width="1080" height="1920"></canvas>
+    <div class="t-shade"></div>
+    <div id="intro-block" class="t-block">
+      <img id="intro-logo" src="assets/logos/alphetta-blanc.png" alt="Alphetta" />
+      <span id="intro-tag" class="t-sub" style="color: #fff; font-weight: 800; font-size: 46px; margin-top: 44px">
+        Porte-outils professionnel
+      </span>
+      <span id="intro-sub" class="t-sub">pour l'entretien des bords de route</span>
+    </div>
+  </div>
+  <script type="importmap">
+    { "imports": { "three": "./assets/vendor/three.module.min.js", "core3d": "./assets/js/core3d.js", "alphetta": "./assets/js/alphetta.js", "mograph": "./assets/js/mograph.js" } }
+  </script>
+  <script>
+    (function () {
+      var ID = "intro";
+      var D = 4.21875;
+      var clock = { t: 0 };
+      var host = { clock: clock, duration: D, render: null };
+      window.__hfScenes = window.__hfScenes || {};
+      window.__hfScenes[ID] = host;
+      window.__hf = window.__hf || {};
+      window.__hf.buildReady = window.__hf.buildReady || {};
+      window.__hf.buildReady[ID] = new Promise(function (resolve) {
+        host.ready = resolve;
+      });
+      var tl = gsap.timeline({ paused: true });
+      tl.to(clock, { t: D, duration: D, ease: "none", onUpdate: function () { if (host.render) host.render(clock.t); } }, 0);
+      tl.fromTo("#intro-logo", { opacity: 0, y: 50, clipPath: "inset(0% 100% 0% 0%)" }, { opacity: 1, y: 0, clipPath: "inset(0% 0% 0% 0%)", duration: 0.55, ease: "power3.out" }, 1.35);
+      tl.fromTo("#intro-tag", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.45, ease: "power3.out" }, 1.75);
+      tl.fromTo("#intro-sub", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.45, ease: "power3.out" }, 1.88);
+      window.__timelines[ID] = tl;
+    })();
+  </script>
+  <script type="module">
+    import * as THREE from "three";
+    import { ease, span, lerp } from "core3d";
+    import { alphettaStage } from "alphetta";
+    import { makeMograph } from "mograph";
+
+    const host = window.__hfScenes.intro;
+    try {
+      const stage = await alphettaStage(THREE, document.getElementById("intro-canvas"), { clipping: true });
+      const { machine, scene, floor } = stage;
+      const P = machine.parts;
+      const mg = makeMograph(THREE);
+      P.setArm(P.POSES.transport);
+
+      // Clip planes: solids keep x <= c, outlines run ahead of the solids.
+      const solidPlane = new THREE.Plane(new THREE.Vector3(-1, 0, 0), -3);
+      const linePlane = new THREE.Plane(new THREE.Vector3(-1, 0, 0), -3);
+      machine.root.traverse((o) => {
+        if (!o.material) return;
+        o.material.clippingPlanes = o.isLineSegments ? [linePlane] : [solidPlane];
+      });
+      const sheet = mg.scanSheet(3.2, 6.4);
+      sheet.position.y = 2.6;
+      scene.add(sheet);
+      const ring = mg.pulseRing(1.4, 6.5, 0.012);
+      ring.position.y = 0.006;
+      scene.add(ring);
+      const floorMats = [floor.floor.material, floor.glow.material];
+
+      host.render = (t) => {
+        // Scan from the rear hood (x = -2.7) to the front mower (x = 3.1).
+        const scan = ease.inOut(span(t, 0.15, 1.7));
+        const c = lerp(-2.7, 3.1, scan);
+        solidPlane.constant = c;
+        linePlane.constant = c + 0.9;
+        sheet.position.x = c;
+        sheet.visible = scan > 0.001 && scan < 0.999;
+        sheet.material.opacity = 0.6 * Math.min(1, scan * 10, (1 - scan) * 10);
+        const floorIn = ease.out(span(t, 0.0, 0.9));
+        floorMats[0].opacity = floorIn;
+        floorMats[1].opacity = floorIn * (0.4 + 0.6 * scan);
+        ring.userData.set(span(t, 1.6, 2.8));
+
+        // Travelling circulaire: from the right side to the front three-quarter view.
+        const move = ease.out(span(t, 0, host.duration));
+        stage.orbit(0.3, 3.3, 0.1, lerp(1.45, 0.62, move), lerp(0.1, 0.19, move), lerp(26, 23.5, move));
+        stage.draw();
+      };
+      await stage.compile();
+      host.render(host.clock.t);
+    } catch (error) {
+      console.error("[intro] 3D setup failed", error);
+    }
+    host.ready();
+  </script>
+</template>

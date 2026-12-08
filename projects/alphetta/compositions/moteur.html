@@ -1,0 +1,210 @@
+<template>
+  <!-- Moteur: travelling avant onto the rear hood. The hood turns to glass, the Deutz
+       four-cylinder rises out of the bay (exploded view) with arrows, a "143 ch" callout and
+       one pulse per cylinder. Then the hood closes and the Speed-Shift gearbox takes the
+       machine from 0 to 40 km/h: the camera tracks alongside while the counter climbs. -->
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      background: #000;
+    }
+    #moteur-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    #moteur-speed {
+      font-variant-numeric: tabular-nums;
+    }
+    #moteur-speed small {
+      font-size: 64px;
+      letter-spacing: 0;
+    }
+  </style>
+  <div id="root" data-composition-id="moteur" data-width="1080" data-height="1920">
+    <canvas id="moteur-canvas" width="1080" height="1920"></canvas>
+    <div class="t-shade"></div>
+    <div id="moteur-block-1" class="t-block">
+      <span id="moteur-kicker" class="t-kicker">Moteur 4 cylindres</span>
+      <span id="moteur-head" class="t-head">DEUTZ</span>
+      <span id="moteur-sub" class="t-sub">Common Rail · Stage V</span>
+    </div>
+    <div id="moteur-block-2" class="t-block">
+      <span id="moteur-kicker-2" class="t-kicker">Boîte Speed-Shift</span>
+      <span id="moteur-speed" class="t-head">0<small> km/h</small></span>
+      <span id="moteur-sub-2" class="t-sub">En continu</span>
+    </div>
+  </div>
+  <script type="importmap">
+    { "imports": { "three": "./assets/vendor/three.module.min.js", "core3d": "./assets/js/core3d.js", "alphetta": "./assets/js/alphetta.js", "mograph": "./assets/js/mograph.js" } }
+  </script>
+  <script>
+    (function () {
+      var ID = "moteur";
+      var D = 5.625;
+      var clock = { t: 0 };
+      var host = { clock: clock, duration: D, render: null };
+      window.__hfScenes = window.__hfScenes || {};
+      window.__hfScenes[ID] = host;
+      window.__hf = window.__hf || {};
+      window.__hf.buildReady = window.__hf.buildReady || {};
+      window.__hf.buildReady[ID] = new Promise(function (resolve) {
+        host.ready = resolve;
+      });
+      var tl = gsap.timeline({ paused: true });
+      tl.to(clock, { t: D, duration: D, ease: "none", onUpdate: function () { if (host.render) host.render(clock.t); } }, 0);
+      tl.fromTo("#moteur-kicker", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.4, ease: "power3.out" }, 0.15);
+      tl.fromTo("#moteur-head", { opacity: 0, y: 50 }, { opacity: 1, y: 0, duration: 0.5, ease: "power3.out" }, 0.28);
+      tl.fromTo("#moteur-sub", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.45, ease: "power3.out" }, 1.1);
+      tl.to("#moteur-block-1", { autoAlpha: 0, y: -40, duration: 0.3, ease: "power2.in" }, 2.75);
+      tl.fromTo("#moteur-kicker-2", { autoAlpha: 0, y: 30 }, { autoAlpha: 1, y: 0, duration: 0.4, ease: "power3.out" }, 3.0);
+      tl.fromTo("#moteur-speed", { autoAlpha: 0, y: 50 }, { autoAlpha: 1, y: 0, duration: 0.45, ease: "power3.out" }, 3.1);
+      tl.fromTo("#moteur-sub-2", { autoAlpha: 0, y: 30 }, { autoAlpha: 1, y: 0, duration: 0.45, ease: "power3.out" }, 3.4);
+      window.__timelines[ID] = tl;
+    })();
+  </script>
+  <script type="module">
+    import * as THREE from "three";
+    import { ease, span, lerp } from "core3d";
+    import { alphettaStage } from "alphetta";
+    import { makeMograph, highlightOutlines, ownMaterials, ORANGE } from "mograph";
+
+    const host = window.__hfScenes.moteur;
+    try {
+      const stage = await alphettaStage(THREE, document.getElementById("moteur-canvas"));
+      const { machine, scene, camera } = stage;
+      const P = machine.parts;
+      const mg = makeMograph(THREE);
+      await mg.ensureFont();
+      const WORK = P.POSES.work;
+      const ROAD = P.POSES.transport;
+      P.setArm(WORK);
+
+      // The hood gets its own materials so it alone can turn to glass.
+      const hoodMats = ownMaterials(P.hood);
+      const hoodBase = hoodMats.map((m) => m.opacity);
+      hoodMats.forEach((m) => (m.transparent = true));
+      P.engine.visible = true;
+      highlightOutlines(THREE, P.engine, "#FFC27A", 0.95);
+      const engineMats = ownMaterials(P.engine).filter((m) => m.emissive);
+      engineMats.forEach((m) => (m.emissive = new THREE.Color(ORANGE)));
+      const E0 = P.engine.position.clone();
+
+      const arrows = [-0.4, 0.4].map(() => {
+        const a = mg.arrow([0, 0, 0], [0, 0.6, 0], { thickness: 0.03, head: 0.07 });
+        scene.add(a);
+        return a;
+      });
+      const caps = [0, 1, 2, 3].map(() => {
+        const r = mg.pulseRing(0.04, 0.2, 0.2);
+        scene.add(r);
+        return r;
+      });
+      const dot = mg.dot(0.04);
+      scene.add(dot);
+      const leader = mg.bar([0, 0, 0], [1, 0, 0], 0.012, ORANGE);
+      scene.add(leader);
+      const label = new THREE.Group();
+      const power = mg.textPlane("143 ch", { height: 0.22, color: ORANGE, weight: 800 });
+      const kw = mg.textPlane("105 kW", { height: 0.11, color: "#FFFFFF", weight: 600 });
+      kw.position.y = -0.27;
+      // Always readable, even where the arm passes behind it.
+      power.material.depthTest = kw.material.depthTest = false;
+      label.add(power, kw);
+      scene.add(label);
+
+      // Speed lines on the ground beside the road, fixed in the world: they stream past.
+      const lines = [];
+      for (let i = 0; i < 26; i++) {
+        const z = (i % 2 ? 1 : -1) * (1.7 + ((i * 7) % 5) * 0.45);
+        const x = -6 + i * 1.9 + ((i * 3) % 4) * 0.5;
+        const b = mg.bar([x, 0.02, z], [x + 1.6 + ((i * 5) % 3) * 0.5, 0.02, z], 0.025, i % 3 ? ORANGE : "#FFFFFF");
+        scene.add(b);
+        lines.push(b);
+      }
+      const speedEl = document.getElementById("moteur-speed");
+      const T0 = 3.15; // start of the run
+      const ACC = 4.4; // m/s², 40 km/h after about 2.5 s
+      const VMAX = 40 / 3.6;
+
+      host.render = (t) => {
+        // Hood to glass and back; engine up out of the bay and back down.
+        const glass = span(t, 0.45, 0.95) * (1 - span(t, 2.75, 3.1));
+        hoodMats.forEach((m, i) => {
+          m.opacity = lerp(hoodBase[i], 0.12, glass);
+          m.depthWrite = glass < 0.5;
+        });
+        P.engine.visible = glass > 0.02;
+        const rise = ease.outBack(span(t, 0.9, 1.6)) * (1 - ease.inOut(span(t, 2.6, 3.0)));
+        P.engine.position.set(E0.x, E0.y + 0.75 * rise, E0.z);
+        const glow = 0.35 * Math.sin(Math.PI * span(t, 1.5, 2.4));
+        engineMats.forEach((m) => (m.emissiveIntensity = glow));
+
+        const show = span(t, 0.85, 1.05) * (1 - span(t, 1.6, 1.9));
+        arrows.forEach((a, i) => {
+          const base = stage.worldOf(P.body, [E0.x, E0.y + 0.2, i ? 0.4 : -0.4]);
+          a.position.copy(base);
+          a.userData.set(ease.out(span(t, 0.85, 1.4)), show);
+        });
+        caps.forEach((r, i) => {
+          r.position.copy(stage.worldOf(P.engine, [-0.3 + i * 0.2, 0.8, 0]));
+          r.userData.set(span(t, 1.9 + i * 0.16, 2.55 + i * 0.16), 1 - span(t, 2.6, 2.8));
+        });
+
+        // Callout: dot on the engine, leader out to the floating "143 ch".
+        const anchor = stage.worldOf(P.engine, [0.2, 0.45, -0.28]);
+        const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
+        const tip = anchor.clone().addScaledVector(right, -0.3).add(new THREE.Vector3(0, 0.6, 0));
+        const out = 1 - span(t, 2.6, 2.8);
+        const callout = ease.out(span(t, 1.65, 2.1));
+        dot.position.copy(anchor);
+        dot.userData.set(ease.outBack(span(t, 1.55, 1.8)) * out, 1, span(t, 1.8, 2.5));
+        leader.position.copy(anchor);
+        leader.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), tip.clone().sub(anchor).normalize());
+        leader.userData.set(((callout * anchor.distanceTo(tip)) / leader.userData.length) * out, out);
+        label.position.copy(tip).addScaledVector(right, -0.5).add(new THREE.Vector3(0, 0.2, 0));
+        label.quaternion.copy(camera.quaternion);
+        const lo = ease.out(span(t, 1.95, 2.3)) * out;
+        power.material.opacity = kw.material.opacity = lo;
+        label.visible = lo > 0.001;
+        label.scale.setScalar(0.8 + 0.2 * lo);
+
+        // Arm folds for the road while the hood closes.
+        const fold = ease.inOut(span(t, 2.7, 3.5));
+        const pose = {};
+        for (const key of Object.keys(WORK)) pose[key] = lerp(WORK[key], ROAD[key], fold);
+        P.setArm(pose);
+
+        // Speed-Shift run: constant acceleration up to 40 km/h.
+        const tr = Math.max(0, t - T0);
+        const tc = Math.min(tr, VMAX / ACC);
+        const v = ACC * tc;
+        const d = 0.5 * ACC * tc * tc + VMAX * (tr - tc);
+        machine.root.position.x = d;
+        P.setTravel(d);
+        speedEl.firstChild.textContent = String(Math.round(v * 3.6));
+        const lo2 = span(t, 3.1, 3.4);
+        lines.forEach((b) => b.userData.set(1, 0.55 * lo2));
+
+        // Camera: travelling avant on the hood, then a tracking shot alongside.
+        const m1 = ease.inOut(span(t, 0, 2.7));
+        const m2 = ease.inOut(span(t, 2.7, 3.6));
+        const tx = lerp(lerp(-0.2, -0.95, m1), d + 0.4, m2);
+        const ty = lerp(lerp(3.0, 2.6, m1), 3.4, m2);
+        const az = lerp(lerp(-2.3, -1.95, m1), -1.82, m2);
+        const el = lerp(lerp(0.36, 0.46, m1), 0.14, m2);
+        const dist = lerp(lerp(18, 13.5, m1), 19, m2);
+        stage.orbit(tx, ty, 0, az, el, dist);
+        stage.draw();
+      };
+      await stage.compile();
+      host.render(host.clock.t);
+    } catch (error) {
+      console.error("[moteur] 3D setup failed", error);
+    }
+    host.ready();
+  </script>
+</template>

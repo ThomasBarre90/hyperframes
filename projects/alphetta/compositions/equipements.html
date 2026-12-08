@@ -1,0 +1,151 @@
+<template>
+  <!-- Équipements: travelling circulaire around the arm's head, held up on the right. The
+       tool on the rotator changes with a pop: NEW SPEED flail head, saw bar, cutter bar; then
+       the flail head comes back and the rotator turns it 180°. The names change in the title. -->
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      background: #000;
+    }
+    #equipements-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    #equipements-names {
+      position: relative;
+      height: 190px;
+      margin-top: 14px;
+    }
+    .eq-name {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 0;
+      width: fit-content;
+      max-width: 100%;
+      margin: 0 auto;
+      font-weight: 900;
+      font-size: 84px;
+      line-height: 1.02;
+      letter-spacing: -0.02em;
+      color: #fff;
+    }
+  </style>
+  <div id="root" data-composition-id="equipements" data-width="1080" data-height="1920">
+    <canvas id="equipements-canvas" width="1080" height="1920"></canvas>
+    <div class="t-shade"></div>
+    <div class="t-block">
+      <span id="equipements-kicker" class="t-kicker">Équipements</span>
+      <div id="equipements-names">
+        <span id="eq-name-1" class="eq-name">Groupe de fauchage</span>
+        <span id="eq-name-2" class="eq-name">Lamier</span>
+        <span id="eq-name-3" class="eq-name">Barre de coupe</span>
+        <span id="eq-name-4" class="eq-name">Rotator 180°</span>
+      </div>
+      <span id="equipements-sub" class="t-sub">L'outil idéal pour chaque application</span>
+    </div>
+  </div>
+  <script type="importmap">
+    { "imports": { "three": "./assets/vendor/three.module.min.js", "core3d": "./assets/js/core3d.js", "alphetta": "./assets/js/alphetta.js", "mograph": "./assets/js/mograph.js" } }
+  </script>
+  <script>
+    (function () {
+      var ID = "equipements";
+      var D = 7.03125;
+      var clock = { t: 0 };
+      var host = { clock: clock, duration: D, render: null };
+      window.__hfScenes = window.__hfScenes || {};
+      window.__hfScenes[ID] = host;
+      window.__hf = window.__hf || {};
+      window.__hf.buildReady = window.__hf.buildReady || {};
+      window.__hf.buildReady[ID] = new Promise(function (resolve) {
+        host.ready = resolve;
+      });
+      var tl = gsap.timeline({ paused: true });
+      tl.to(clock, { t: D, duration: D, ease: "none", onUpdate: function () { if (host.render) host.render(clock.t); } }, 0);
+      tl.fromTo("#equipements-kicker", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.4, ease: "power3.out" }, 0.15);
+      tl.fromTo("#equipements-sub", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.45, ease: "power3.out" }, 0.6);
+      // Each name in as its tool appears, out as the next one comes.
+      var SWAPS = [0.28, 1.9, 3.5, 5.05];
+      SWAPS.forEach(function (at, i) {
+        var el = "#eq-name-" + (i + 1);
+        tl.fromTo(el, { autoAlpha: 0, y: 40 }, { autoAlpha: 1, y: 0, duration: 0.4, ease: "power3.out" }, at);
+        if (i < SWAPS.length - 1) tl.to(el, { autoAlpha: 0, y: -40, duration: 0.2, ease: "power2.in" }, SWAPS[i + 1] - 0.2);
+      });
+      window.__timelines[ID] = tl;
+    })();
+  </script>
+  <script type="module">
+    import * as THREE from "three";
+    import { ease, span, lerp } from "core3d";
+    import { alphettaStage } from "alphetta";
+    import { makeMograph, ORANGE } from "mograph";
+
+    const host = window.__hfScenes.equipements;
+    try {
+      const stage = await alphettaStage(THREE, document.getElementById("equipements-canvas"));
+      const { machine, scene } = stage;
+      const P = machine.parts;
+      const A = P.arm;
+      const mg = makeMograph(THREE);
+      await mg.ensureFont();
+      // Head held up on the right, tool level, so each one reads against the black.
+      P.setArm({ slew: -Math.PI / 2, boom1: 0.35, boom2: -0.6, tele: 0.6, head: 0.25 });
+      const toolC = stage.worldOf(A.tools.flail, [0, -0.75, 0]);
+      const rotC = stage.worldOf(A.head, [0, -0.39, 0]);
+
+      const ring = mg.pulseRing(0.6, 2.2, 0.03);
+      ring.position.set(toolC.x, toolC.y, toolC.z);
+      scene.add(ring);
+      // Rotator: a curved arrow around the head's vertical axis.
+      const spin = mg.curvedArrow(1.15, Math.PI, { width: 0.06, start: Math.PI / 2 });
+      spin.rotation.x = -Math.PI / 2;
+      spin.position.copy(rotC);
+      scene.add(spin);
+      const deg = mg.textPlane("180°", { height: 0.3, color: ORANGE, weight: 800 });
+      scene.add(deg);
+
+      // Tool changes: [time, tool]; the old one shrinks away, the new one pops in.
+      const SWAPS = [
+        [1.9, "saw"],
+        [3.5, "cutter"],
+        [5.05, "flail"],
+      ];
+      host.render = (t) => {
+        let name = "flail";
+        let scale = 1;
+        for (const [at, tool] of SWAPS) {
+          if (t >= at) name = tool;
+          if (t >= at - 0.16 && t < at) scale = 1 - ease.in(span(t, at - 0.16, at));
+          if (t >= at && t < at + 0.35) scale = ease.outBack(span(t, at, at + 0.35));
+        }
+        const rot = Math.PI * ease.inOut(span(t, 5.5, 6.5));
+        P.setTool(name, rot);
+        A.tool.scale.setScalar(Math.max(0.001, scale));
+        const lastSwap = SWAPS.filter(([at]) => t >= at).pop();
+        ring.userData.set(lastSwap ? span(t, lastSwap[0], lastSwap[0] + 0.8) : span(t, 0.4, 1.2));
+
+        const so = span(t, 5.4, 5.6) * (1 - span(t, 6.75, 7.0));
+        spin.userData.set(ease.inOut(span(t, 5.5, 6.5)), so);
+        // Travelling circulaire around the head.
+        const m = ease.inOut(span(t, 0, host.duration));
+        const az = lerp(0.25, 1.35, m);
+        stage.orbit(toolC.x, toolC.y + 1.25, toolC.z + 0.1, az, lerp(0.2, 0.3, m), lerp(11, 10, m));
+        deg.position.copy(rotC).add(new THREE.Vector3(0, -1.6, 0));
+        deg.quaternion.copy(stage.camera.quaternion);
+        deg.material.opacity = span(t, 5.9, 6.2) * (1 - span(t, 6.75, 7.0));
+        deg.visible = deg.material.opacity > 0.001;
+        stage.draw();
+      };
+      await stage.compile();
+      host.render(host.clock.t);
+    } catch (error) {
+      console.error("[equipements] 3D setup failed", error);
+    }
+    host.ready();
+  </script>
+</template>
