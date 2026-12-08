@@ -876,18 +876,19 @@ export async function buildAlphetta(THREE, kit, images = {}) {
   );
   hmotor.position.set(0.86, -0.8, 0);
   soft(A.head, sbox(-0.18, 0.18, -0.52, -0.46, -0.12, 0.12, 0.02, 0.008), M.steel, EDGE.steel);
-  // Hose loop from the boom to the head motor.
-  tube(
-    A.boom2,
-    [
-      [L2 - 0.3, 0.22, 0.16],
-      [L2 + 0.7, 0.75, 0.24],
-      [L2 + 1.7, 0.3, 0.26],
-      [L2 + 2.2, -0.45, 0.2],
-    ],
-    0.05,
-    M.black,
-  );
+  // Hose from the boom to the head motor: rebuilt on every pose so it follows the
+  // telescope and the head, arcing over the head and down to the motor at its far end.
+  const hose = add(A.boom2, new THREE.BufferGeometry(), M.black, null);
+  const hosePts = [new V3(), new V3(), new V3(), new V3(), new V3()];
+  const updateHose = () => {
+    hosePts[0].set(L2 - 0.3, 0.2, 0.17);
+    hosePts[1].set(L2 + 0.25, 0.55, 0.2);
+    toFrame(A.boom2, A.head, [0.6, 0.3, 0.18], hosePts[2]);
+    toFrame(A.boom2, A.head, [1.0, -0.25, 0.05], hosePts[3]);
+    toFrame(A.boom2, A.head, [0.93, -0.74, 0.0], hosePts[4]);
+    hose.geometry.dispose();
+    hose.geometry = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(hosePts), 56, 0.045, 10);
+  };
 
   const tmpA = new V3();
   const tmpB = new V3();
@@ -908,6 +909,7 @@ export async function buildAlphetta(THREE, kit, images = {}) {
     liftRam(tmpA.set(0.24, 0.45, 0), toFrame(A.slew, A.boom1, [1.15, -0.24, 0], tmpB));
     // Fold ram: top of boom 1 to the knuckle of boom 2.
     boomRam(tmpA.set(1.6, 0.26, 0), toFrame(A.boom1, A.boom2, [-0.26, 0.52, 0], tmpB));
+    updateHose();
   };
   parts.POSES = {
     // Reaching out on the right, head on the bank (slew -90° turns local +X to +Z).
