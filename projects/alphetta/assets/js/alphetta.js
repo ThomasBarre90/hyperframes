@@ -239,6 +239,10 @@ export async function buildAlphetta(THREE, kit, images = {}) {
       parts.wheels.push({ steer, spin, axle, side });
     }
   }
+  // Turn the cab towards the right (the arm's side), in degrees.
+  parts.setCab = (deg) => {
+    parts.cabPivot.rotation.y = (-deg * Math.PI) / 180;
+  };
   parts.setSteer = (front = 0, rear = 0) => {
     for (const w of parts.wheels) w.steer.rotation.y = w.axle === "front" ? front : rear;
   };
@@ -259,11 +263,11 @@ export async function buildAlphetta(THREE, kit, images = {}) {
     }
   }
   // Behind the cab on the right: the orange hydraulic valve block.
-  soft(B, sbox(-0.55, 0.12, 0.98, 1.58, 0.3, 0.92, 0.08, 0.02), M.orange, EDGE.orange);
-  soft(B, sbox(-0.5, 0.08, 1.58, 1.66, 0.34, 0.88, 0.03, 0.01), M.black);
+  soft(B, sbox(-0.66, -0.06, 0.98, 1.58, 0.3, 0.92, 0.08, 0.02), M.orange, EDGE.orange);
+  soft(B, sbox(-0.62, -0.1, 1.58, 1.66, 0.34, 0.88, 0.03, 0.01), M.black);
   for (let i = 0; i < 4; i++) {
     const v = add(B, wheelGeo(0.035, 0.12, 12), M.steel, null);
-    v.position.set(-0.4 + i * 0.13, 1.3, 0.95);
+    v.position.set(-0.56 + i * 0.13, 1.3, 0.95);
   }
 
   // ---------- rear engine hood (measured on the side photo: top 1.95 m) ----------
@@ -475,9 +479,10 @@ export async function buildAlphetta(THREE, kit, images = {}) {
   rod(E, [0.1, 0.55, 0.36], [0.45, 0.82, 0.36], 0.05, M.steelDark);
   E.visible = false;
 
-  // ---------- cab: centred, over the front axle (measured: 1.85 m long, roof at 2.9 m) ----------
-  // Suspended, rotates on its own vertical axis (37°).
-  const CAB = { x0: 0.15, x1: 2.0, z0: -0.78, z1: 0.78, y0: 1.28, yg: 1.58, y1: 2.85 };
+  // ---------- cab: centred, over the front axle (side and top photos: 1.65 m long, roof at 2.9 m) ----------
+  // Suspended, rotates on its own vertical axis towards the arm's side (37° in the brochure;
+  // the rear corners clear the arm turret and the valve block up to 40°).
+  const CAB = { x0: 0.3, x1: 1.95, z0: -0.76, z1: 0.76, y0: 1.28, yg: 1.58, y1: 2.85 };
   parts.cabPivot = new THREE.Group();
   parts.cabPivot.position.set((CAB.x0 + CAB.x1) / 2, 0, (CAB.z0 + CAB.z1) / 2);
   root.add(parts.cabPivot);
@@ -760,9 +765,9 @@ export async function buildAlphetta(THREE, kit, images = {}) {
   // Built in the arm's own vertical plane: local +X is the reach direction, +Y up.
   const A = (parts.arm = {});
   A.slew = new THREE.Group();
-  A.slew.position.set(-0.24, 0.98, -0.25);
+  A.slew.position.set(-0.36, 0.98, 0);
   root.add(A.slew);
-  add(A.slew, new THREE.CylinderGeometry(0.36, 0.38, 0.12, 32), M.black, EDGE.dark, 40);
+  add(A.slew, new THREE.CylinderGeometry(0.28, 0.3, 0.12, 32), M.black, EDGE.dark, 40);
   soft(
     A.slew,
     slab(
