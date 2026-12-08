@@ -519,18 +519,16 @@ export async function buildAlphetta(THREE, kit, images = {}) {
     M.orange,
     EDGE.orange,
   );
-  // Slim rounded pillars: four corners and a door post on each side.
+  // Slim rounded pillars at the four corners: one single pane per side.
   for (const [x, z] of [
     [CAB.x0 + 0.04, CAB.z0 + 0.04],
     [CAB.x0 + 0.04, CAB.z1 - 0.04],
     [CAB.x1 - 0.04, CAB.z0 + 0.04],
     [CAB.x1 - 0.04, CAB.z1 - 0.04],
-    [1.0, CAB.z0 + 0.03],
-    [1.0, CAB.z1 - 0.03],
   ]) {
     rod(C, [x, CAB.yg, z], [x, CAB.y1, z], 0.04, M.black, EDGE.dark);
   }
-  // Big glass all round and a glazed roof hatch.
+  // Glass on the front and both sides (one pane each), a glazed roof hatch.
   const pane = (x0, x1, y0, y1, z0, z1) =>
     add(
       C,
@@ -544,7 +542,12 @@ export async function buildAlphetta(THREE, kit, images = {}) {
       40,
     );
   pane(CAB.x1 - 0.045, CAB.x1 - 0.035, CAB.yg, CAB.y1, CAB.z0 + 0.06, CAB.z1 - 0.06);
-  pane(CAB.x0 + 0.035, CAB.x0 + 0.045, CAB.yg, CAB.y1, CAB.z0 + 0.06, CAB.z1 - 0.06);
+  // The back of the cab is a solid panel, not glass.
+  soft(
+    C,
+    sbox(CAB.x0, CAB.x0 + 0.06, CAB.yg, CAB.y1, CAB.z0 + 0.02, CAB.z1 - 0.02, 0.03, 0.01),
+    M.black,
+  );
   pane(CAB.x0 + 0.06, CAB.x1 - 0.06, CAB.yg, CAB.y1, CAB.z0 + 0.035, CAB.z0 + 0.045);
   pane(CAB.x0 + 0.06, CAB.x1 - 0.06, CAB.yg, CAB.y1, CAB.z1 - 0.045, CAB.z1 - 0.035);
   // Thin black roof with a small front visor.
