@@ -107,6 +107,7 @@
       spin.position.copy(rotC);
       scene.add(spin);
       const deg = mg.textPlane("180°", { height: 0.3, color: ORANGE, weight: 800 });
+      deg.material.depthTest = false;
       scene.add(deg);
 
       // Tool changes: [time, tool]; the old one shrinks away, the new one pops in.
@@ -135,7 +136,8 @@
         const m = ease.inOut(span(t, 0, host.duration));
         const az = lerp(0.25, 1.35, m);
         stage.orbit(toolC.x, toolC.y + 1.25, toolC.z + 0.1, az, lerp(0.2, 0.3, m), lerp(11, 10, m));
-        deg.position.copy(rotC).add(new THREE.Vector3(0, -1.6, 0));
+        // Just under the tool, inside the curved arrow, clear of the platforms' bottom UI.
+        deg.position.copy(rotC).add(new THREE.Vector3(0, -1.2, 0));
         deg.quaternion.copy(stage.camera.quaternion);
         deg.material.opacity = span(t, 5.9, 6.2) * (1 - span(t, 6.75, 7.0));
         deg.visible = deg.material.opacity > 0.001;
