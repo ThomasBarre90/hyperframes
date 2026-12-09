@@ -55,12 +55,13 @@ function groundTexture(THREE) {
 }
 
 /**
- * A field of grass over x0..x1 (along travel) and z0..z1. Tufts thin out towards the rim.
- * `height` is the tall grass height in metres, `spacing` the grid step between tufts.
+ * A field of grass over x0..x1 (along travel) and z0..z1. Tufts thin out towards the rim,
+ * except along a `crispZ0` edge (a road side). `height` is the tall grass height in metres,
+ * `spacing` the grid step between tufts.
  */
 export function grassField(
   THREE,
-  { x0, x1, z0, z1, spacing = 0.3, height = 0.42, seed = 11, rim = 2.2 },
+  { x0, x1, z0, z1, spacing = 0.3, height = 0.42, seed = 11, rim = 2.2, crispZ0 = false },
 ) {
   const rnd = seeded(seed);
   const tuft = tuftGeometry(THREE, rnd);
@@ -68,8 +69,8 @@ export function grassField(
   for (let x = x0; x <= x1; x += spacing) {
     for (let z = z0; z <= z1; z += spacing) {
       const px = x + (rnd() - 0.5) * spacing * 0.9;
-      const pz = z + (rnd() - 0.5) * spacing * 0.9;
-      const edge = Math.min(px - x0, x1 - px, pz - z0, z1 - pz);
+      const pz = Math.max(z0, z + (rnd() - 0.5) * spacing * 0.9);
+      const edge = Math.min(px - x0, x1 - px, crispZ0 ? rim : pz - z0, z1 - pz);
       const keep = Math.min(1, edge / rim);
       // Fewer and smaller tufts near the rim, so the field melts into the dark.
       if (rnd() > 0.25 + 0.75 * keep) continue;

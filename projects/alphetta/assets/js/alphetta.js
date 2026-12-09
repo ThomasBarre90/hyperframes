@@ -723,9 +723,13 @@ export async function buildAlphetta(THREE, kit, images = {}) {
     ml.rotation.y = Math.PI / 2;
     ml.position.set(2.215, 1.08, z * 1.2);
   }
-  soft(F, sbox(2.55, 2.72, 0.46, 0.8, -0.4, 0.9, 0.05, 0.015), M.black);
-  const MZ = [-0.55, 1.75];
+  // The mower sits wholly right of the cab, from the right wheel's track outwards, so its
+  // cut meets the side arm's (the frame carries it out on a long cross beam).
+  const MZ = [0.75, 3.0];
   const mzc = (MZ[0] + MZ[1]) / 2;
+  parts.MOWER_Z = MZ;
+  soft(F, sbox(2.55, 2.72, 0.46, 0.8, -0.4, MZ[0] + 0.5, 0.05, 0.015), M.black);
+  soft(F, sbox(2.6, 2.76, 0.52, 0.64, MZ[0] + 0.2, mzc + 0.5, 0.04, 0.012), M.black);
   const mowerSec = [
     [2.6, 0.04],
     [3.14, 0.04],
