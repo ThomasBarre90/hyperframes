@@ -92,14 +92,15 @@
       scene.add(reachLabel, heightLabel);
 
       host.render = (t) => {
-        // Out of the road position: slew to the right, unfold, run the telescope out.
-        const sw = ease.inOut(span(t, 0.4, 1.5));
-        const un = ease.inOut(span(t, 0.6, 2.3));
+        // Out of the road position (stowed on the right flank): unfold, turn the head back
+        // across the arm, run the telescope out.
+        const un = ease.inOut(span(t, 0.5, 2.3));
         const te = ease.inOut(span(t, 1.1, 2.4));
         // Then up: booms rise, the head turns upright.
         const up = ease.inOut(span(t, 3.7, 5.3));
         const pose = {
-          slew: mix(ROAD.slew, REACH.slew, sw),
+          slew: REACH.slew,
+          rotator: mix(ROAD.rotator, 0, un),
           boom1: mix(mix(ROAD.boom1, REACH.boom1, un), HIGH.boom1, up),
           boom2: mix(mix(ROAD.boom2, REACH.boom2, un), HIGH.boom2, up),
           tele: mix(mix(ROAD.tele, REACH.tele, te), HIGH.tele, up),

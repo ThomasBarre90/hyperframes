@@ -1062,13 +1062,15 @@ export async function buildAlphetta(THREE, kit, images = {}) {
     obj.localToWorld(out);
     return frame.worldToLocal(out);
   };
-  // pose: { slew, boom1, boom2, tele (0..1), head } in radians; boom angles from horizontal.
+  // pose: { slew, boom1, boom2, tele (0..1), head, rotator? } in radians; boom angles from
+  // horizontal. `rotator` turns the tool when given (setTool can still turn it afterwards).
   parts.setArm = (pose) => {
     A.slew.rotation.y = pose.slew ?? 0;
     A.boom1.rotation.z = pose.boom1 ?? 0;
     A.boom2.rotation.z = pose.boom2 ?? 0;
     A.tele.position.x = 1.3 * (pose.tele ?? 0) - 1.3;
     A.head.rotation.z = pose.head ?? 0;
+    if (pose.rotator !== undefined) A.tool.rotation.y = pose.rotator;
     root.updateMatrixWorld(true);
     // Lift ram: turret bracket to the underside of boom 1.
     liftRam(tmpA.set(0.24, 0.45, 0), toFrame(A.slew, A.boom1, [1.15, -0.24, 0], tmpB));
@@ -1078,9 +1080,18 @@ export async function buildAlphetta(THREE, kit, images = {}) {
   };
   parts.POSES = {
     // Reaching out on the right, head on the bank (slew -90° turns local +X to +Z).
-    work: { slew: -Math.PI / 2, boom1: 0.3, boom2: -1.11, tele: 0.5, head: 0.81 },
-    reach: { slew: -Math.PI / 2, boom1: 0.14, boom2: -0.32, tele: 1, head: 0.18 },
-    transport: { slew: 0, boom1: 1.5, boom2: -2.9, tele: 0, head: 1.4 },
+    work: { slew: -Math.PI / 2, boom1: 0.3, boom2: -1.11, tele: 0.5, head: 0.81, rotator: 0 },
+    reach: { slew: -Math.PI / 2, boom1: 0.14, boom2: -0.32, tele: 1, head: 0.18, rotator: 0 },
+    // Stowed on the right flank: boom 1 standing up, boom 2 folded down outside the body and
+    // the flail head turned along the machine, level, just above the wheels.
+    transport: {
+      slew: -Math.PI / 2,
+      boom1: 1.3,
+      boom2: -2.65,
+      tele: 0.45,
+      head: 1.35,
+      rotator: Math.PI / 2,
+    },
   };
   parts.setArm(parts.POSES.work);
 

@@ -1,6 +1,6 @@
-# Alphetta : voix off (V2, 75,9 s)
+# Alphetta : voix off (V3, 74,1 s)
 
-La prise ElevenLabs reçue (44,8 s) est intégrée au montage V2. Elle est normalisée à −16 LUFS
+La prise ElevenLabs reçue (44,8 s) est intégrée au montage. Elle est normalisée à −16 LUFS
 (`assets/voice/voix-off-16lufs.mp3`), découpée sur ses pauses en 19 morceaux, et chaque morceau
 est placé sur son image. La musique baisse sous la voix.
 
@@ -23,7 +23,7 @@ La portée du bras passe à 6,5 m : la phrase 3 dit désormais « six mètres ci
 Il suffit de régénérer la phrase 3 seule, avec la même voix et les mêmes réglages, puis de
 l'envoyer : elle remplace les deux morceaux « portée » et « hauteur » sans toucher au reste.
 
-## Placement dans le film V2
+## Placement dans le film V3
 
 | #   | Dans la prise | Dans le film      | À l'image                               | Texte                                                |
 | --- | ------------- | ----------------- | --------------------------------------- | ---------------------------------------------------- |
@@ -39,13 +39,13 @@ l'envoyer : elle remplace les deux morceaux « portée » et « hauteur » sans 
 | 7b  | 28,69 → 30,10 | 00:48,3 → 00:49,7 | Les roues braquent                      | quatre roues directrices :                           |
 | 7c  | 30,44 → 32,66 | 00:49,9 → 00:52,1 | Cercle de braquage, R 3,79 m            | trois mètres soixante-dix-neuf de rayon de braquage… |
 | 7d  | 33,05 → 33,96 | 00:53,1 → 00:54,0 | Marche en crabe                         | et la marche en crabe.                               |
-| 8a  | 34,37 → 35,43 | 00:59,7 → 01:00,7 | Groupe de fauchage                      | Groupe de fauchage…                                  |
-| 8b  | 35,78 → 36,32 | 01:02,3 → 01:02,8 | Lamier                                  | lamier…                                              |
-| 8c  | 36,72 → 37,51 | 01:05,0 → 01:05,8 | Barre de coupe                          | barre de coupe…                                      |
-| 8d  | 37,80 → 39,90 | 01:07,5 → 01:09,6 | Le rotator tourne de 180°               | et un rotator à cent quatre-vingts degrés.           |
-| 9a  | 40,37 → 40,93 | 01:10,8 → 01:11,3 | Logo Alphetta                           | Alphetta,                                            |
-| 9b  | 41,26 → 42,12 | 01:11,5 → 01:12,4 | Logo Energreen                          | par Energreen.                                       |
-| 9c  | 42,50 → 44,62 | 01:12,6 → 01:14,7 | Adresse du site                         | Rendez-vous sur energreenfrance.com.                 |
+| 8a  | 34,37 → 35,43 | 00:59,6 → 01:00,6 | Groupe de fauchage                      | Groupe de fauchage…                                  |
+| 8b  | 35,78 → 36,32 | 01:01,7 → 01:02,2 | Lamier                                  | lamier…                                              |
+| 8c  | 36,72 → 37,51 | 01:03,8 → 01:04,6 | Barre de coupe                          | barre de coupe…                                      |
+| 8d  | 37,80 → 39,90 | 01:05,9 → 01:08,0 | Le rotator tourne de 180°               | et un rotator à cent quatre-vingts degrés.           |
+| 9a  | 40,37 → 40,93 | 01:08,9 → 01:09,4 | Logo Alphetta                           | Alphetta,                                            |
+| 9b  | 41,26 → 42,12 | 01:09,6 → 01:10,5 | Logo Energreen                          | par Energreen.                                       |
+| 9c  | 42,50 → 44,62 | 01:10,7 → 01:12,9 | Adresse du site                         | Rendez-vous sur energreenfrance.com.                 |
 
 ## Musique
 
