@@ -40,12 +40,12 @@
     </div>
   </div>
   <script type="importmap">
-    { "imports": { "three": "./assets/vendor/three.module.min.js", "core3d": "./assets/js/core3d.js", "alphetta": "./assets/js/alphetta.js", "mograph": "./assets/js/mograph.js" } }
+    { "imports": { "three": "./assets/vendor/three.module.min.js", "core3d": "./assets/js/core3d.js", "alphetta": "./assets/js/alphetta.js", "mograph": "./assets/js/mograph.js", "grass": "./assets/js/grass.js" } }
   </script>
   <script>
     (function () {
       var ID = "intro";
-      var D = 4.21875;
+      var D = 7.03125;
       var clock = { t: 0 };
       var host = { clock: clock, duration: D, render: null };
       window.__hfScenes = window.__hfScenes || {};
@@ -57,9 +57,9 @@
       });
       var tl = gsap.timeline({ paused: true });
       tl.to(clock, { t: D, duration: D, ease: "none", onUpdate: function () { if (host.render) host.render(clock.t); } }, 0);
-      tl.fromTo("#intro-logo", { opacity: 0, y: 50, clipPath: "inset(0% 100% 0% 0%)" }, { opacity: 1, y: 0, clipPath: "inset(0% 0% 0% 0%)", duration: 0.55, ease: "power3.out" }, 1.35);
-      tl.fromTo("#intro-tag", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.45, ease: "power3.out" }, 1.75);
-      tl.fromTo("#intro-sub", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.45, ease: "power3.out" }, 1.88);
+      tl.fromTo("#intro-logo", { opacity: 0, y: 50, clipPath: "inset(0% 100% 0% 0%)" }, { opacity: 1, y: 0, clipPath: "inset(0% 0% 0% 0%)", duration: 0.7, ease: "power3.out" }, 1.3);
+      tl.fromTo("#intro-tag", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.6, ease: "power3.out" }, 2.55);
+      tl.fromTo("#intro-sub", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.6, ease: "power3.out" }, 3.45);
       window.__timelines[ID] = tl;
     })();
   </script>
@@ -94,17 +94,17 @@
 
       host.render = (t) => {
         // Scan from the rear hood (x = -2.7) to the front mower (x = 3.1).
-        const scan = ease.inOut(span(t, 0.15, 1.7));
+        const scan = ease.inOut(span(t, 0.15, 2.2));
         const c = lerp(-2.7, 3.1, scan);
         solidPlane.constant = c;
         linePlane.constant = c + 0.9;
         sheet.position.x = c;
         sheet.visible = scan > 0.001 && scan < 0.999;
         sheet.material.opacity = 0.6 * Math.min(1, scan * 10, (1 - scan) * 10);
-        const floorIn = ease.out(span(t, 0.0, 0.9));
+        const floorIn = ease.out(span(t, 0.0, 1.1));
         floorMats[0].opacity = floorIn;
         floorMats[1].opacity = floorIn * (0.4 + 0.6 * scan);
-        ring.userData.set(span(t, 1.6, 2.8));
+        ring.userData.set(span(t, 1.9, 3.6));
 
         // Travelling circulaire: from the right side to the front three-quarter view.
         const move = ease.out(span(t, 0, host.duration));

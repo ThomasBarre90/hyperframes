@@ -1,7 +1,8 @@
 <template>
-  <!-- Double attelage: seen from above (plongée), the Alphetta drives forward with the arm's
-       flail head on the right and the front mower working together. Each tool leaves its own
-       mown band behind it: two widths in a single pass. The camera follows the machine. -->
+  <!-- Double attelage: seen from above (plongée), the Alphetta drives along the road verge with
+       the arm's flail head on the right and the front mower working together, through tall grass.
+       Each tool leaves its own mown strip and a spray of clippings behind it: two widths in a
+       single pass. The camera follows the machine. -->
   <style>
     #root {
       position: absolute;
@@ -34,12 +35,12 @@
     <div id="attelage-pin-arm" class="pin"><span id="attelage-badge-arm" class="badge att-badge">Bras latéral</span></div>
   </div>
   <script type="importmap">
-    { "imports": { "three": "./assets/vendor/three.module.min.js", "core3d": "./assets/js/core3d.js", "alphetta": "./assets/js/alphetta.js", "mograph": "./assets/js/mograph.js" } }
+    { "imports": { "three": "./assets/vendor/three.module.min.js", "core3d": "./assets/js/core3d.js", "alphetta": "./assets/js/alphetta.js", "mograph": "./assets/js/mograph.js", "grass": "./assets/js/grass.js" } }
   </script>
   <script>
     (function () {
       var ID = "attelage";
-      var D = 4.6875;
+      var D = 7.5;
       var clock = { t: 0 };
       var host = { clock: clock, duration: D, render: null };
       window.__hfScenes = window.__hfScenes || {};
@@ -51,11 +52,12 @@
       });
       var tl = gsap.timeline({ paused: true });
       tl.to(clock, { t: D, duration: D, ease: "none", onUpdate: function () { if (host.render) host.render(clock.t); } }, 0);
-      tl.fromTo("#attelage-kicker", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.4, ease: "power3.out" }, 0.15);
-      tl.fromTo("#attelage-head", { opacity: 0, y: 50 }, { opacity: 1, y: 0, duration: 0.5, ease: "power3.out" }, 0.28);
-      tl.fromTo("#attelage-sub", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.45, ease: "power3.out" }, 0.9);
-      tl.fromTo("#attelage-badge-front", { opacity: 0, scale: 0.6, xPercent: -50, yPercent: -50 }, { opacity: 1, scale: 1, xPercent: -50, yPercent: -50, duration: 0.4, ease: "back.out(2)" }, 1.25);
-      tl.fromTo("#attelage-badge-arm", { opacity: 0, scale: 0.6, xPercent: -50, yPercent: -50 }, { opacity: 1, scale: 1, xPercent: -50, yPercent: -50, duration: 0.4, ease: "back.out(2)" }, 1.55);
+      tl.fromTo("#attelage-kicker", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.5, ease: "power3.out" }, 0.2);
+      tl.fromTo("#attelage-head", { opacity: 0, y: 50 }, { opacity: 1, y: 0, duration: 0.6, ease: "power3.out" }, 0.35);
+      tl.fromTo("#attelage-sub", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.6, ease: "power3.out" }, 1.2);
+      // Each badge lands as the voice names its tool.
+      tl.fromTo("#attelage-badge-arm", { opacity: 0, scale: 0.6, xPercent: -50, yPercent: -50 }, { opacity: 1, scale: 1, xPercent: -50, yPercent: -50, duration: 0.45, ease: "back.out(2)" }, 0.85);
+      tl.fromTo("#attelage-badge-front", { opacity: 0, scale: 0.6, xPercent: -50, yPercent: -50 }, { opacity: 1, scale: 1, xPercent: -50, yPercent: -50, duration: 0.45, ease: "back.out(2)" }, 1.75);
       window.__timelines[ID] = tl;
     })();
   </script>
@@ -64,11 +66,12 @@
     import { ease, span, lerp, pin } from "core3d";
     import { alphettaStage } from "alphetta";
     import { makeMograph, ORANGE } from "mograph";
+    import { grassField, clippings } from "grass";
 
     const host = window.__hfScenes.attelage;
     try {
       const stage = await alphettaStage(THREE, document.getElementById("attelage-canvas"));
-      const { machine, scene } = stage;
+      const { machine, scene, floor } = stage;
       const P = machine.parts;
       const mg = makeMograph(THREE);
       // Mowing: flail head flat on the ground about 3.7 m out on the right.
@@ -77,7 +80,7 @@
       // A mown band: a soft orange fill with bright side edges, lying on the ground.
       const band = () => {
         const g = new THREE.Group();
-        const fill = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mg.basic(ORANGE, { opacity: 0.26 }));
+        const fill = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mg.basic(ORANGE, { opacity: 0.14 }));
         fill.rotation.x = -Math.PI / 2;
         const edges = [0, 1].map(() => {
           const e = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.06), mg.basic("#FFB45C"));
@@ -86,7 +89,7 @@
           return e;
         });
         g.add(fill);
-        g.position.y = 0.01;
+        g.position.y = 0.09; // just above the stubble
         g.userData.set = (x0, x1, z0, z1, opacity) => {
           const len = Math.max(0.001, x1 - x0);
           fill.scale.set(len, z1 - z0, 1);
@@ -96,7 +99,7 @@
             e.position.set((x0 + x1) / 2, 0.002, i ? z1 : z0);
             e.material.opacity = opacity;
           });
-          fill.material.opacity = 0.26 * opacity;
+          fill.material.opacity = 0.14 * opacity;
           g.visible = x1 - x0 > 0.01 && opacity > 0.001;
         };
         scene.add(g);
@@ -107,7 +110,7 @@
       const rings = [mg.pulseRing(0.4, 1.8, 0.03), mg.pulseRing(0.4, 1.8, 0.03)];
       rings.forEach((r) => scene.add(r));
 
-      const drive = (t) => lerp(-3.4, 3.6, t / host.duration);
+      const drive = (t) => lerp(-3.8, 3.8, t / host.duration);
       const toolAt = (t) => {
         machine.root.position.x = drive(t);
         machine.root.updateMatrixWorld(true);
@@ -115,7 +118,26 @@
       };
       const start = 0.5;
       const tool0 = toolAt(start).clone();
+      const toolDx = tool0.x - drive(start); // the flail head rides at a fixed offset
       const MOWER_BACK = 2.45; // trailing edge of the front mower, machine frame
+      const MOWER_CUT = 2.9; // its rotor, where the grass is cut
+      const MZ = [-0.55, 1.75];
+      const HALF = 0.77; // half the flail head's width
+
+      // The verge: tall grass right of the road edge, a strip of asphalt on the left.
+      floor.floor.visible = false;
+      const field = grassField(THREE, { x0: -11, x1: 15, z0: -1.25, z1: 7.4, spacing: 0.3, height: 0.42 });
+      scene.add(field.group);
+      const road = new THREE.Mesh(new THREE.PlaneGeometry(28, 5), mg.basic("#151515"));
+      road.rotation.x = -Math.PI / 2;
+      road.position.set(2, 0.002, -3.85);
+      const roadLine = new THREE.Mesh(new THREE.PlaneGeometry(28, 0.1), mg.basic("#d8d8d8"));
+      roadLine.rotation.x = -Math.PI / 2;
+      roadLine.position.set(2, 0.004, -1.5);
+      scene.add(road, roadLine);
+      const sprayFront = clippings(THREE, { count: 90, width: MZ[1] - MZ[0] - 0.2, seed: 3 });
+      const sprayArm = clippings(THREE, { count: 70, width: 2 * HALF - 0.1, seed: 9 });
+      scene.add(sprayFront.mesh, sprayArm.mesh);
       const pinFront = document.getElementById("attelage-pin-front");
       const pinArm = document.getElementById("attelage-pin-arm");
 
@@ -123,13 +145,18 @@
         const d = drive(t);
         const tool = toolAt(t);
         P.setTravel(d);
-        const show = ease.out(span(t, start, start + 0.3));
-        frontBand.userData.set(drive(start) + MOWER_BACK, d + MOWER_BACK, -0.55, 1.75, show);
-        armBand.userData.set(tool0.x, tool.x, tool.z - 0.75, tool.z + 0.75, show);
-        rings[0].position.set(d + 2.7, 0.02, 0.6);
-        rings[0].userData.set(span(t, 0.6, 1.5));
-        rings[1].position.set(tool.x, 0.02, tool.z);
-        rings[1].userData.set(span(t, 0.85, 1.75));
+        // Both tools have been mowing all along: everything behind them is stubble.
+        field.setMown((x, z) => (z > MZ[0] && z < MZ[1] && x < d + MOWER_CUT) || (Math.abs(z - tool.z) < HALF && x < tool.x));
+        sprayFront.update(t, (u) => ({ x: drive(u) + MOWER_BACK, z: (MZ[0] + MZ[1]) / 2 }));
+        sprayArm.update(t, (u) => ({ x: drive(u) + toolDx - 0.35, z: tool.z }));
+        // The two mown widths light up as the voice says "deux largeurs".
+        const show = ease.out(span(t, 3.1, 3.6));
+        frontBand.userData.set(drive(3.1) - 3 + MOWER_BACK, d + MOWER_BACK, MZ[0], MZ[1], show);
+        armBand.userData.set(drive(3.1) - 3 + toolDx, tool.x, tool.z - HALF, tool.z + HALF, show);
+        rings[0].position.set(d + 2.7, 0.1, 0.6);
+        rings[0].userData.set(span(t, 1.75, 2.75));
+        rings[1].position.set(tool.x, 0.1, tool.z);
+        rings[1].userData.set(span(t, 0.85, 1.85));
 
         // Plongée that follows the machine, easing down a little.
         const m = ease.inOut(span(t, 0, host.duration));

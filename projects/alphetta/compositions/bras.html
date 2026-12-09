@@ -22,16 +22,16 @@
     <div class="t-block">
       <span id="bras-kicker" class="t-kicker">Bras télescopique</span>
       <span id="bras-head" class="t-head">T6.5</span>
-      <span id="bras-sub" class="t-sub">Portée 6,15 m · hauteur 8,15 m</span>
+      <span id="bras-sub" class="t-sub">Portée 6,5 m · hauteur 8,15 m</span>
     </div>
   </div>
   <script type="importmap">
-    { "imports": { "three": "./assets/vendor/three.module.min.js", "core3d": "./assets/js/core3d.js", "alphetta": "./assets/js/alphetta.js", "mograph": "./assets/js/mograph.js" } }
+    { "imports": { "three": "./assets/vendor/three.module.min.js", "core3d": "./assets/js/core3d.js", "alphetta": "./assets/js/alphetta.js", "mograph": "./assets/js/mograph.js", "grass": "./assets/js/grass.js" } }
   </script>
   <script>
     (function () {
       var ID = "bras";
-      var D = 5.625;
+      var D = 7.96875;
       var clock = { t: 0 };
       var host = { clock: clock, duration: D, render: null };
       window.__hfScenes = window.__hfScenes || {};
@@ -43,9 +43,9 @@
       });
       var tl = gsap.timeline({ paused: true });
       tl.to(clock, { t: D, duration: D, ease: "none", onUpdate: function () { if (host.render) host.render(clock.t); } }, 0);
-      tl.fromTo("#bras-kicker", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.4, ease: "power3.out" }, 0.15);
-      tl.fromTo("#bras-head", { opacity: 0, y: 50 }, { opacity: 1, y: 0, duration: 0.5, ease: "power3.out" }, 0.28);
-      tl.fromTo("#bras-sub", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.45, ease: "power3.out" }, 1.0);
+      tl.fromTo("#bras-kicker", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.5, ease: "power3.out" }, 0.2);
+      tl.fromTo("#bras-head", { opacity: 0, y: 50 }, { opacity: 1, y: 0, duration: 0.6, ease: "power3.out" }, 0.35);
+      tl.fromTo("#bras-sub", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.6, ease: "power3.out" }, 1.3);
       window.__timelines[ID] = tl;
     })();
   </script>
@@ -87,17 +87,17 @@
         mg.bar([highTop.x, highTop.y, highTop.z], [highTop.x, highTop.y, highTop.z + 0.95], 0.008, ORANGE),
       ];
       scene.add(...guides);
-      const reachLabel = mg.textPlane("6,15 m", { height: 0.48, color: ORANGE, weight: 800 });
+      const reachLabel = mg.textPlane("6,5 m", { height: 0.48, color: ORANGE, weight: 800 });
       const heightLabel = mg.textPlane("8,15 m", { height: 0.48, color: ORANGE, weight: 800 });
       scene.add(reachLabel, heightLabel);
 
       host.render = (t) => {
         // Out of the road position: slew to the right, unfold, run the telescope out.
-        const sw = ease.inOut(span(t, 0.35, 1.3));
-        const un = ease.inOut(span(t, 0.55, 2.0));
-        const te = ease.inOut(span(t, 1.0, 2.05));
+        const sw = ease.inOut(span(t, 0.4, 1.5));
+        const un = ease.inOut(span(t, 0.6, 2.3));
+        const te = ease.inOut(span(t, 1.1, 2.4));
         // Then up: booms rise, the head turns upright.
-        const up = ease.inOut(span(t, 2.75, 4.25));
+        const up = ease.inOut(span(t, 3.7, 5.3));
         const pose = {
           slew: mix(ROAD.slew, REACH.slew, sw),
           boom1: mix(mix(ROAD.boom1, REACH.boom1, un), HIGH.boom1, up),
@@ -107,27 +107,27 @@
         };
         P.setArm(pose);
 
-        const r = span(t, 1.95, 2.6);
+        const r = span(t, 2.3, 3.0);
         reachDim.userData.set(ease.out(r));
-        guides[0].userData.set(ease.out(span(t, 1.95, 2.3)), 0.8);
-        const h = span(t, 4.15, 4.8);
+        guides[0].userData.set(ease.out(span(t, 2.3, 2.7)), 0.8);
+        const h = span(t, 5.1, 5.8);
         heightDim.userData.set(ease.out(h));
-        guides[1].userData.set(ease.out(span(t, 4.15, 4.45)), 0.8);
+        guides[1].userData.set(ease.out(span(t, 5.1, 5.45)), 0.8);
         reachDim.userData.label.visible = heightDim.userData.label.visible = false;
 
         // Travelling latéral: the camera slides right and up with the arm.
         const m = ease.inOut(span(t, 0, host.duration));
-        const k = ease.inOut(span(t, 0.2, 1.6));
-        const k2 = ease.inOut(span(t, 2.6, 4.4));
+        const k = ease.inOut(span(t, 0.2, 1.9));
+        const k2 = ease.inOut(span(t, 3.5, 5.4));
         stage.orbit(-0.6, lerp(lerp(5.2, 5.6, k), 7.0, k2), lerp(1.0, 3.0, k), Math.PI + 0.32, 0.17, lerp(lerp(26, 31, k), 32, k2));
 
         // Labels face the camera, beside their lines.
-        const lo1 = ease.out(span(t, 2.35, 2.7));
+        const lo1 = ease.out(span(t, 2.6, 3.0));
         reachLabel.position.set(GX - 0.1, 0.55, (SLEW.z + reachEnd.z) / 2);
         reachLabel.quaternion.copy(camera.quaternion);
         reachLabel.material.opacity = lo1;
         reachLabel.visible = lo1 > 0.001;
-        const lo2 = ease.out(span(t, 4.55, 4.9));
+        const lo2 = ease.out(span(t, 5.4, 5.8));
         heightLabel.position.set(highTop.x, highTop.y * 0.5, highTop.z + 2.35);
         heightLabel.quaternion.copy(camera.quaternion);
         heightLabel.material.opacity = lo2;

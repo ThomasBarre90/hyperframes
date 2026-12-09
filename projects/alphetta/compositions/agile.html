@@ -38,12 +38,12 @@
     </div>
   </div>
   <script type="importmap">
-    { "imports": { "three": "./assets/vendor/three.module.min.js", "core3d": "./assets/js/core3d.js", "alphetta": "./assets/js/alphetta.js", "mograph": "./assets/js/mograph.js" } }
+    { "imports": { "three": "./assets/vendor/three.module.min.js", "core3d": "./assets/js/core3d.js", "alphetta": "./assets/js/alphetta.js", "mograph": "./assets/js/mograph.js", "grass": "./assets/js/grass.js" } }
   </script>
   <script>
     (function () {
       var ID = "agile";
-      var D = 8.4375;
+      var D = 11.71875;
       var clock = { t: 0 };
       var host = { clock: clock, duration: D, render: null };
       window.__hfScenes = window.__hfScenes || {};
@@ -57,15 +57,15 @@
       tl.to(clock, { t: D, duration: D, ease: "none", onUpdate: function () { if (host.render) host.render(clock.t); } }, 0);
       // One title per move: in, hold, out upwards.
       [
-        [1, 0.15, 2.45],
-        [2, 2.7, 5.45],
-        [3, 5.7, null],
+        [1, 0.2, 3.0],
+        [2, 3.2, 7.3],
+        [3, 7.55, null],
       ].forEach(function (b) {
         var n = b[0];
-        tl.fromTo("#agile-kicker-" + n, { autoAlpha: 0, y: 30 }, { autoAlpha: 1, y: 0, duration: 0.4, ease: "power3.out" }, b[1]);
-        tl.fromTo("#agile-head-" + n, { autoAlpha: 0, y: 50 }, { autoAlpha: 1, y: 0, duration: 0.5, ease: "power3.out" }, b[1] + 0.12);
-        tl.fromTo("#agile-sub-" + n, { autoAlpha: 0, y: 30 }, { autoAlpha: 1, y: 0, duration: 0.45, ease: "power3.out" }, b[1] + 0.3);
-        if (b[2] !== null) tl.to(["#agile-kicker-" + n, "#agile-head-" + n, "#agile-sub-" + n], { autoAlpha: 0, y: -40, duration: 0.25, ease: "power2.in" }, b[2]);
+        tl.fromTo("#agile-kicker-" + n, { autoAlpha: 0, y: 30 }, { autoAlpha: 1, y: 0, duration: 0.5, ease: "power3.out" }, b[1]);
+        tl.fromTo("#agile-head-" + n, { autoAlpha: 0, y: 50 }, { autoAlpha: 1, y: 0, duration: 0.6, ease: "power3.out" }, b[1] + 0.15);
+        tl.fromTo("#agile-sub-" + n, { autoAlpha: 0, y: 30 }, { autoAlpha: 1, y: 0, duration: 0.55, ease: "power3.out" }, b[1] + 0.4);
+        if (b[2] !== null) tl.to(["#agile-kicker-" + n, "#agile-head-" + n, "#agile-sub-" + n], { autoAlpha: 0, y: -40, duration: 0.3, ease: "power2.in" }, b[2]);
       });
       window.__timelines[ID] = tl;
     })();
@@ -119,9 +119,13 @@
       const a0 = Math.atan2(RC + TRACK + 0.22, AXLE_FRONT - MID);
       const radius = mg.bar([C.x, 0.015, C.z], [C.x + Math.cos(a0) * R, 0.015, C.z + Math.sin(a0) * R], 0.05, "#FFFFFF");
       scene.add(radius);
-      const rLabel = mg.textPlane("R 3,79 m", { height: 0.42, color: "#FFFFFF", weight: 800 });
+      // The label sits inside the turn, below the centre dot and away from the radius line:
+      // the machine never comes closer than about 1.4 m to the centre, so it never covers it.
+      const rLabel = mg.textPlane("R 3,79 m", { height: 0.46, color: "#FFFFFF", weight: 800 });
       rLabel.rotation.set(-Math.PI / 2, 0, -Math.PI / 2);
-      rLabel.position.set(C.x + 0.12, 0.02, C.z + 1.8);
+      rLabel.position.set(C.x - 0.5, 0.03, C.z);
+      rLabel.material.depthTest = false;
+      rLabel.renderOrder = 10;
       scene.add(rLabel);
 
       // Crab: the diagonal path and the body's unchanged heading.
@@ -148,51 +152,51 @@
 
       host.render = (t) => {
         // 1) 4×4: drive in, every wheel lit and pushing.
-        const inA = 1 - ease.out(span(t, 0, 2.55));
+        const inA = 1 - ease.out(span(t, 0, 3.0));
         const sA = -4.2 * inA * inA;
         let mid = new THREE.Vector3(sA, 0, 0);
         let yaw = 0;
         let travel = sA;
-        const lit = span(t, 0.5, 0.8) * (1 - span(t, 2.3, 2.6));
+        const lit = span(t, 0.6, 0.9) * (1 - span(t, 2.8, 3.1));
         glow.forEach((g) => (g.material.opacity = lit));
         P.wheels.forEach((w, i) => {
-          pulses[i].userData.set(span(t, 0.55 + i * 0.12, 1.45 + i * 0.12));
-          const show = span(t, 0.7, 0.9) * (1 - span(t, 2.2, 2.45));
-          pushes[i].userData.set(ease.out(span(t, 0.7 + i * 0.08, 1.2 + i * 0.08)), show);
+          pulses[i].userData.set(span(t, 0.65 + i * 0.15, 1.65 + i * 0.15));
+          const show = span(t, 0.8, 1.0) * (1 - span(t, 2.7, 3.0));
+          pushes[i].userData.set(ease.out(span(t, 0.8 + i * 0.1, 1.4 + i * 0.1)), show);
         });
 
         // 2) Four-wheel steering, one full turn to the left.
-        const steerIn = ease.inOut(span(t, 2.55, 2.85)) * (1 - ease.inOut(span(t, 5.25, 5.55)));
-        const turn = ease.inOut(span(t, 2.8, 5.35));
+        const steerIn = ease.inOut(span(t, 3.0, 3.35)) * (1 - ease.inOut(span(t, 7.0, 7.35)));
+        const turn = ease.inOut(span(t, 3.3, 7.1));
         const theta = Math.PI * 2 * turn;
-        if (t > 2.55) {
+        if (t > 3.0) {
           mid = new THREE.Vector3(C.x + Math.sin(theta) * RC, 0, C.z + Math.cos(theta) * RC);
           yaw = theta;
           travel = RC * theta;
         }
-        const show2 = span(t, 2.75, 3.0) * (1 - span(t, 5.5, 5.85));
+        const show2 = span(t, 3.2, 3.5) * (1 - span(t, 7.3, 7.7));
         circle.userData.set(a0 - theta, theta, show2);
-        disc.userData.set(Math.PI * 2 * span(t, 5.0, 5.4), 0.1 * show2);
-        centre.userData.set(ease.outBack(span(t, 2.7, 2.95)), show2, span(t, 2.95, 3.6));
-        const rIn = span(t, 3.6, 4.0) * show2;
-        radius.userData.set(ease.out(span(t, 3.6, 4.0)), rIn);
-        rLabel.material.opacity = span(t, 3.85, 4.15) * show2;
+        disc.userData.set(Math.PI * 2 * span(t, 6.6, 7.1), 0.1 * show2);
+        centre.userData.set(ease.outBack(span(t, 3.2, 3.45)), show2, span(t, 3.45, 4.1));
+        const rIn = span(t, 4.6, 5.1) * show2;
+        radius.userData.set(ease.out(span(t, 4.6, 5.1)), rIn);
+        rLabel.material.opacity = span(t, 4.9, 5.3) * show2;
         rLabel.visible = rLabel.material.opacity > 0.001;
 
         // 3) Crab: all wheels the same way, the body slides diagonally.
-        const crabIn = ease.inOut(span(t, 5.6, 5.95));
-        const crab = ease.inOut(span(t, 6.0, 8.0));
-        if (t > 5.6) {
+        const crabIn = ease.inOut(span(t, 7.45, 7.85));
+        const crab = ease.inOut(span(t, 7.9, 10.9));
+        if (t > 7.45) {
           mid = new THREE.Vector3(dir.x * CRAB_LEN * crab, 0, dir.z * CRAB_LEN * crab);
           yaw = 0;
           travel = RC * Math.PI * 2 + CRAB_LEN * crab;
         }
-        const showC = span(t, 5.9, 6.2);
+        const showC = span(t, 7.8, 8.1);
         sideArrows.forEach((a, i) => {
           const s = i ? 1 : -1;
           // Left of the body, and far enough right that the arrow clears it as it slants left.
           a.position.set(mid.x + MID - 0.5, 0.03, mid.z + (s < 0 ? -1.6 : 2.55));
-          a.userData.set(ease.out(span(t, 5.9, 6.4)), showC);
+          a.userData.set(ease.out(span(t, 7.8, 8.4)), showC);
         });
         const len = CRAB_LEN * crab;
         trail.scale.x = Math.max(0.001, len);
@@ -202,14 +206,14 @@
 
         place(mid, yaw);
         const steer = 0.55 * steerIn;
-        P.setSteer(t > 5.6 ? CRAB * crabIn : steer, t > 5.6 ? CRAB * crabIn : -steer);
+        P.setSteer(t > 7.45 ? CRAB * crabIn : steer, t > 7.45 ? CRAB * crabIn : -steer);
         P.setTravel(travel);
         pulses.forEach((r, i) => r.position.copy(stage.worldOf(P.wheels[i].steer, [0, -0.56, 0])));
         pushes.forEach((a, i) => a.position.copy(stage.worldOf(P.wheels[i].steer, [0.45, -0.5, P.wheels[i].side * 0.45])));
 
         // Plongée: close on the machine, back to frame the circle, then over the crab path.
-        const k1 = ease.inOut(span(t, 2.3, 3.4));
-        const k2 = ease.inOut(span(t, 5.3, 6.2));
+        const k1 = ease.inOut(span(t, 2.8, 4.0));
+        const k2 = ease.inOut(span(t, 7.1, 8.1));
         const follow = crab * CRAB_LEN;
         const focus = new THREE.Vector3(lerp(lerp(sA + 0.3, C.x, k1), 0.3 + dir.x * follow, k2), 0, lerp(lerp(0.4, C.z, k1), 0.2 + dir.z * follow, k2));
         const dist = lerp(lerp(19, 30, k1), 21, k2);

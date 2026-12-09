@@ -37,12 +37,12 @@
     <div id="cabine-badge-row"><span id="cabine-badge" class="badge">Visibilité à 360°</span></div>
   </div>
   <script type="importmap">
-    { "imports": { "three": "./assets/vendor/three.module.min.js", "core3d": "./assets/js/core3d.js", "alphetta": "./assets/js/alphetta.js", "mograph": "./assets/js/mograph.js" } }
+    { "imports": { "three": "./assets/vendor/three.module.min.js", "core3d": "./assets/js/core3d.js", "alphetta": "./assets/js/alphetta.js", "mograph": "./assets/js/mograph.js", "grass": "./assets/js/grass.js" } }
   </script>
   <script>
     (function () {
       var ID = "cabine";
-      var D = 4.6875;
+      var D = 7.03125;
       var clock = { t: 0 };
       var host = { clock: clock, duration: D, render: null };
       window.__hfScenes = window.__hfScenes || {};
@@ -54,10 +54,10 @@
       });
       var tl = gsap.timeline({ paused: true });
       tl.to(clock, { t: D, duration: D, ease: "none", onUpdate: function () { if (host.render) host.render(clock.t); } }, 0);
-      tl.fromTo("#cabine-kicker", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.4, ease: "power3.out" }, 0.15);
-      tl.fromTo("#cabine-head", { opacity: 0, y: 50 }, { opacity: 1, y: 0, duration: 0.5, ease: "power3.out" }, 0.28);
-      tl.fromTo("#cabine-sub", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.45, ease: "power3.out" }, 1.0);
-      tl.fromTo("#cabine-badge", { opacity: 0, scale: 0.6 }, { opacity: 1, scale: 1, duration: 0.4, ease: "back.out(2)" }, 2.75);
+      tl.fromTo("#cabine-kicker", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.5, ease: "power3.out" }, 0.2);
+      tl.fromTo("#cabine-head", { opacity: 0, y: 50 }, { opacity: 1, y: 0, duration: 0.6, ease: "power3.out" }, 0.35);
+      tl.fromTo("#cabine-sub", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.6, ease: "power3.out" }, 1.2);
+      tl.fromTo("#cabine-badge", { opacity: 0, scale: 0.6 }, { opacity: 1, scale: 1, duration: 0.45, ease: "back.out(2)" }, 3.75);
       window.__timelines[ID] = tl;
     })();
   </script>
@@ -104,25 +104,25 @@
       const head = document.getElementById("cabine-head");
       
       host.render = (t) => {
-        const turn = ease.inOut(span(t, 0.6, 2.1));
+        const turn = ease.inOut(span(t, 0.8, 2.8));
         const deg = MAX * turn;
         P.setCab(deg);
         const a = (deg * Math.PI) / 180;
-        const fade = 1 - span(t, 3.9, 4.4);
+        const fade = 1 - span(t, 5.5, 6.0);
         sector.userData.set(a, 0.3 * fade);
         rim.userData.set(0, a, fade);
-        ref.userData.set(ease.out(span(t, 0.45, 0.75)), 0.8 * fade);
+        ref.userData.set(ease.out(span(t, 0.55, 0.9)), 0.8 * fade);
         heading.rotation.y = -a;
-        heading.userData.set(ease.out(span(t, 0.45, 0.75)), fade);
+        heading.userData.set(ease.out(span(t, 0.55, 0.9)), fade);
         head.textContent = `${Math.round(deg)}°`;
 
-        // Radar sweep from the cab's new heading, once around.
-        const s = ease.inOut(span(t, 2.4, 3.7));
-        const so = 1 - span(t, 4.0, 4.5);
+        // Radar sweep from the cab's new heading, once around, from the music's drop.
+        const s = ease.inOut(span(t, 3.75, 5.25));
+        const so = 1 - span(t, 5.9, 6.5);
         sweep.userData.set(Math.PI * 2 * s, 0.14 * so);
         sweep.rotation.z = a;
         sweepRim.userData.set(a, Math.PI * 2 * s, so);
-        ring.userData.set(span(t, 3.6, 4.6));
+        ring.userData.set(span(t, 5.1, 6.3));
 
         // Travelling circulaire: front left to front right, looking down on the roof.
         const m = ease.inOut(span(t, 0, host.duration));

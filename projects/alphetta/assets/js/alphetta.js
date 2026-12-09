@@ -900,8 +900,9 @@ export async function buildAlphetta(THREE, kit, images = {}) {
     40,
   );
   // The tool hangs from the rotator and turns about the head's vertical axis (up to 180°).
-  // Tools: NEW SPEED flail head (default), saw bar (lamier) and cutter bar. Each one names
-  // three hose anchors in its own frame: over the head, down its far end, into its motor.
+  // Tools: NEW SPEED flail head (default, centred under the rotator), saw bar (lamier) and
+  // cutter bar (both mounted by one end). Each one names three hose anchors in its own frame:
+  // over the head, down beside it, into its motor.
   A.tool = new THREE.Group();
   A.head.add(A.tool);
   const flail = new THREE.Group();
@@ -965,14 +966,16 @@ export async function buildAlphetta(THREE, kit, images = {}) {
   hmotor.position.set(0.86, -0.8, 0);
   soft(flail, sbox(-0.18, 0.18, -0.52, -0.46, -0.12, 0.12, 0.02, 0.008), M.steel, EDGE.steel);
 
-  // Saw bar (lamier): an orange beam along the arm carrying four toothed discs.
+  // Saw bar (lamier): mounted by one end under the rotator, its orange beam runs out along the
+  // arm (local +X) with four toothed discs hanging in its plane, half under the guard; the
+  // hydraulic motor sits at the mounted end.
   saw.userData.hose = [
-    [0.55, 0.3, 0.18],
-    [0.92, -0.2, 0.05],
-    [0.86, -0.46, 0.0],
+    [-0.05, 0.3, 0.18],
+    [-0.38, -0.15, 0.06],
+    [-0.27, -0.44, 0.0],
   ];
   soft(saw, sbox(-0.16, 0.16, -0.56, -0.46, -0.12, 0.12, 0.02, 0.008), M.steel, EDGE.steel);
-  soft(saw, sbox(-1.0, 1.0, -0.66, -0.56, -0.08, 0.08, 0.03, 0.01), M.orange, EDGE.orange);
+  soft(saw, sbox(-0.42, 2.02, -0.72, -0.56, -0.07, 0.07, 0.03, 0.01), M.orange, EDGE.orange);
   const teeth = new THREE.Shape();
   for (let i = 0; i < 56; i++) {
     const a = (i / 56) * Math.PI * 2;
@@ -982,37 +985,48 @@ export async function buildAlphetta(THREE, kit, images = {}) {
   }
   teeth.closePath();
   const discGeo = new THREE.ExtrudeGeometry(teeth, { depth: 0.014, bevelEnabled: false });
-  discGeo.rotateX(Math.PI / 2);
-  [-0.72, -0.24, 0.24, 0.72].forEach((x, i) => {
+  discGeo.translate(0, 0, -0.007);
+  const hubGeo = new THREE.CylinderGeometry(0.06, 0.06, 0.12, 16).rotateX(Math.PI / 2);
+  [0.3, 0.78, 1.26, 1.74].forEach((x, i) => {
+    // Neighbours overlap a little, so they sit on alternate faces of the guard.
     const disc = add(saw, discGeo, M.steel, EDGE.steel, 30);
-    disc.position.set(x, i % 2 === 0 ? -0.69 : -0.715, 0);
-    const hub = add(saw, new THREE.CylinderGeometry(0.06, 0.06, 0.06, 16), M.black, null);
-    hub.position.set(x, -0.69, 0);
+    disc.position.set(x, -0.82, i % 2 === 0 ? 0.08 : -0.08);
+    const hub = add(saw, hubGeo, M.black, null);
+    hub.position.set(x, -0.82, 0);
   });
   const sawMotor = add(
     saw,
+    new THREE.CylinderGeometry(0.075, 0.075, 0.18, 18),
+    M.steelDark,
+    EDGE.steel,
+    40,
+  );
+  sawMotor.position.set(-0.27, -0.5, 0);
+
+  // Cutter bar (barre de coupe): mounted by one end, the orange drive box under the rotator,
+  // then a long finger bar running out along the arm, fingers pointing in the direction of
+  // travel (local -Z).
+  cutter.userData.hose = [
+    [-0.05, 0.3, 0.18],
+    [-0.42, -0.12, 0.06],
+    [-0.33, -0.42, 0.0],
+  ];
+  soft(cutter, sbox(-0.16, 0.16, -0.56, -0.46, -0.12, 0.12, 0.02, 0.008), M.steel, EDGE.steel);
+  soft(cutter, sbox(-0.46, 0.2, -0.7, -0.56, -0.15, 0.15, 0.04, 0.012), M.orange, EDGE.orange);
+  const cmotor = add(
+    cutter,
     new THREE.CylinderGeometry(0.07, 0.07, 0.16, 18),
     M.steelDark,
     EDGE.steel,
     40,
   );
-  sawMotor.position.set(0.86, -0.5, 0);
-
-  // Cutter bar (barre de coupe): a long finger bar, its fingers pointing in the direction of
-  // travel (local -Z), with the orange drive box at the outer end.
-  cutter.userData.hose = [
-    [0.55, 0.3, 0.18],
-    [0.85, -0.15, 0.05],
-    [0.78, -0.44, 0.0],
-  ];
-  soft(cutter, sbox(-0.16, 0.16, -0.56, -0.46, -0.12, 0.12, 0.02, 0.008), M.steel, EDGE.steel);
-  soft(cutter, sbox(0.55, 0.98, -0.64, -0.46, -0.15, 0.15, 0.04, 0.012), M.orange, EDGE.orange);
-  soft(cutter, sbox(-1.2, 1.0, -0.67, -0.62, -0.05, 0.09, 0.015, 0.005), M.steelDark, EDGE.steel);
-  soft(cutter, sbox(-1.2, 1.0, -0.66, -0.63, -0.09, -0.05, 0.01, 0.004), M.steel);
+  cmotor.position.set(-0.33, -0.48, 0);
+  soft(cutter, sbox(-0.3, 2.2, -0.75, -0.7, -0.05, 0.09, 0.015, 0.005), M.steelDark, EDGE.steel);
+  soft(cutter, sbox(-0.3, 2.2, -0.74, -0.71, -0.09, -0.05, 0.01, 0.004), M.steel);
   const fingerGeo = new THREE.ConeGeometry(0.028, 0.16, 4).rotateX(-Math.PI / 2);
-  for (let x = -1.16; x < 0.98; x += 0.08) {
+  for (let x = 0.24; x < 2.18; x += 0.08) {
     const f = add(cutter, fingerGeo, M.steel, null);
-    f.position.set(x, -0.645, -0.13);
+    f.position.set(x, -0.725, -0.13);
   }
   saw.visible = false;
   cutter.visible = false;
