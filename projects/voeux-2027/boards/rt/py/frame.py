@@ -9,6 +9,12 @@ rnd = np.random.default_rng
 
 def crop(path):
     r = comp.read(path); al, no, a = plates.denoise_frame(r)
+    # studio lamps mirrored in bare metal burn out: ease them, and the hottest glints, by their own light
+    C = r["Combined"][..., :3].copy(); mk = np.clip(r["matte"][..., :1], 0, 1)
+    for g, top in (("fill", .16), ("kick", .18)):
+        c = r.get("Combined_" + g)
+        if c is not None: p = c[..., :3].max(-1, keepdims=True); C -= mk * c[..., :3] * (1 - np.where(p > top * .5, (top * .5 + top * (1 - np.exp(-(p - top * .5) / top))) / np.maximum(p, 1e-6), 1))
+    r["Combined"] = np.maximum(C, 0)
     # position: the render writes its own rectangle in the header
     return comp.denoise(r["Combined"], al, no), a, r["sway"][..., 0], np.clip(r["matte"][..., 0], 0, 1)
 
@@ -37,8 +43,8 @@ def wind(G, A, S, M, t):
     d = s * (.060 * br + .16 * g ** 3 + .02).astype(np.float32); d = np.clip(d, -7, 7)
     n = Y1 - 1000; i = 1000 - Y0
     mx = (np.arange(W, dtype=np.float32)[None] - d).astype(np.float32); my = np.repeat(np.arange(n, dtype=np.float32)[:, None], W, 1) - np.abs(d) * .12
-    q = np.concatenate([G[i:], A[i:]], -1); q = cv2.remap(q, mx, my.astype(np.float32), cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
-    G[i:] = np.maximum(q[..., :3], 0); A[i:] = np.clip(q[..., 3:4], 0, 1)
+    q = np.concatenate([np.log1p(G[i:] * 6), A[i:]], -1); q = cv2.remap(q, mx, my.astype(np.float32), cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
+    G[i:] = np.expm1(np.maximum(q[..., :3], 0)) / 6; A[i:] = np.clip(q[..., 3:4], 0, 1)
 
 def dots(buf, x, y, r, a, scale=1.0):
     """Soft round grains drawn additively in a coverage buffer; r in pixels."""
@@ -115,6 +121,9 @@ def linear(f):
     if 429 <= f <= 639:
         p = f"../o/alpha/{f:04d}.exr"
         if os.path.exists(p): x0, y0 = origin(p); place(G, A, S, M, p, x0, y0)
+    if f > 480:                                   # light reaches the stubble once the digits are down
+        X = film.wx(gx, film.DIGIT_Z); up = film.ss(.1, .9, t - film.mown_at(X)); Yr = np.arange(1270, 1340) + .5; band = np.exp(-((Yr - 1304) / 9.) ** 2)[:, None] * up[None] * ((X > film.wx(20, 1.3)) & (X < film.wx(1010, 1.3)))[None]
+        j = 1270 - Y0; G[j:j + 70] *= (1 + .55 * band * (1 - np.clip(M[j:j + 70] * 2, 0, 1)))[..., None].astype(np.float32)
     wind(G[:], A, S[i:], M[i:], t)
     sky, disc = heaven.at(t, shift=1.6 * (t - 9)); ny = heaven.Y1 - Y0
     out = G; out[:ny] += (1 - A[:ny]) * sky
@@ -158,7 +167,7 @@ def finish(L, k, t, f):
     M = np.float32([[z, 0, PIV[0] - z * PIV[0] + z * X0], [0, z, PIV[1] - z * PIV[1] + p + z * Y0]])
     # pixel centres
     M[0, 2] += .5 * z - .5; M[1, 2] += .5 * z - .5
-    s = cv2.warpAffine(L, M, (1080, 1920), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE); s = np.maximum(s, 0)
+    s = cv2.warpAffine(np.log1p(np.maximum(L, 0) * 6), M, (1080, 1920), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE); s = np.expm1(np.maximum(s, 0)) / 6
     snow = 1 - float(film.smooth(t, 3.4, 7.6))
     if snow > .01: a = flakes(t, snow)[..., None]; s = s * (1 - a) + a * snow_light(t) * 1.9
     m = float(film.smooth(t, 8.2, 10.8))
