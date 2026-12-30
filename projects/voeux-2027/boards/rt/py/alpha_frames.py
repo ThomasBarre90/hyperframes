@@ -48,6 +48,13 @@ def main(frames, out, samples):
     sc = stage.reset(); stage.camera(sc); F = field.Field(sc); D = field.Daisies(sc, F)
     m = machine.load("alphetta", sc.collection); machine.detail_flail(m, sc.collection)
     L, mix = stage.rig(sc); K = machine.kicker(sc, [o for o in sc.collection.objects if o.name.startswith(("alphetta-", "hose", "d.", "d"))], "kick", 26, (1, .95, .90), (-1.0, -1.0, 1.5), (0, 3, .6), 2.2, "kick")
+    # the exported motion ends at f1, with the tail still in the picture: keep driving until it has left
+    v = (film.machine_x(film.PASS[1]) - film.machine_x(film.PASS[1] - .05)) / .05; top = m["top"]
+    for f, x in ((m["f1"], 0.0), (m["f1"] + 60, 2.0 * v)):
+        top.location.x = x; top.keyframe_insert("location", index=0, frame=f)
+    act = top.animation_data.action; curves = act.fcurves if hasattr(act, "fcurves") else act.layers[0].strips[0].channelbags[0].fcurves
+    for c in curves:
+        for p in c.keyframe_points: p.interpolation = "LINEAR"
     fly = chaff(sc); stage.passes(sc); machine.matte()
     sc.render.use_motion_blur = True; sc.render.motion_blur_shutter = .30; sc.cycles.adaptive_threshold = .05
     for f in frames:
@@ -55,7 +62,7 @@ def main(frames, out, samples):
         if os.path.exists(path): continue
         t = f / 30; b = time.time()
         if m["f0"] <= f <= m["f1"]: sc.frame_set(f); m["hose"](f); q = bounds(sc, m, t)
-        else: sc.frame_set(m["f1"] if f > m["f1"] else m["f0"]); m["top"].hide_render = True; q = (film.CX0, film.CX1, 960, 1568)
+        else: sc.frame_set(f); m["hose"](m["f1"]); q = (film.CX0, film.CX1, 900, 1568)
         F.grow(t=t, mown=True); D.set(t=t, mown=True); fly(t); mix(stage.weights(t))
         # clippings fly beyond the machine
         hx = film.px(film.head_x(t), film.DIGIT_Z); q = (min(q[0], hx - 620), max(q[1], hx + 480), min(q[2], 900), q[3])

@@ -63,7 +63,7 @@ def at(t, shift=0.0):
     S = S + disc * 14.0
     # trees, softened by the morning haze
     a = c["a"][..., None]
-    lit = c["trees"] * (np.array(mixv((.05, .085, .15), (.95, .72, .52), d), np.float32) * (.5 + .5 * d)) + a * hz.astype(np.float32) * mixv(.16, .30, d)
+    lit = c["trees"] * (np.array(mixv((.05, .085, .15), (.42, .36, .25), d), np.float32) * (.5 + .5 * d)) + a * hz.astype(np.float32) * mixv(.16, .13, d)
     mist = np.exp(-np.abs(Y - h) / 26)[..., None] * a
-    lit = lit * (1 - .5 * mist) + a * hz.astype(np.float32) * mist * .42
+    lit = lit * (1 - .5 * mist) + a * hz.astype(np.float32) * mist * float(mixv(.42, .30, d))
     return (S * (1 - a) + lit).astype(np.float32), disc[..., 0] * (1 - c["a"])

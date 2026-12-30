@@ -50,18 +50,29 @@ def dots(buf, x, y, r, a, scale=1.0):
         d = np.hypot(np.arange(xa, xb)[None] + .5 - X, np.arange(ya, yb)[:, None] + .5 - Y)
         k = np.clip((R + .7 - d) / max(1.4, R * .55), 0, 1); buf[ya:yb, xa:xb] += k * k * (3 - 2 * k) * al
 
+_tb = None
+def _turb():
+    """Tileable wisps, from fine to broad."""
+    global _tb
+    if _tb is None:
+        w = rnd(77).normal(0, 1, (1024, 1024)).astype(np.float32); F = np.fft.rfft2(w); fy = np.fft.fftfreq(1024)[:, None]; fx = np.fft.rfftfreq(1024)[None]; r = np.hypot(fx, fy); r[0, 0] = 1
+        n = np.fft.irfft2(F * np.where(r > 1 / 260, r ** -1.45, 0)).astype(np.float32); n /= n.std(); _tb = np.clip(.72 + .62 * n, .04, 2.4).astype(np.float32)
+    return _tb
 def puffs(t):
     """Fine powder hanging in the plume: soft clouds that grow and fade."""
     r = rnd(8); n = 1500; te = r.uniform(film.ROBO["t0"] - .1, film.ROBO["t1"], n); mouth = np.arange(n) % 4 == 0; a = t - te; g = 620 / film.ROBO_Z
     out = .35 + .65 * r.random(n); X = film.robo_x(te)
     x0 = np.where(mouth, X + (.86 + .1 * r.random(n)) * g, X + (.40 + r.normal(0, .03, n)) * g); y0 = np.where(mouth, film.py(.10 + .14 * r.random(n), film.ROBO_Z), film.py(.885, film.ROBO_Z))
-    vx = np.where(mouth, 1.7 * (.5 + .8 * r.random(n)), 1.1 - 3.1 * out + r.normal(0, .25, n)) * g; vy = np.where(mouth, .15 + .5 * r.random(n), 2.95 * out * (.72 + .4 * r.random(n))) * g
+    vx = np.where(mouth, 2.1 * (.15 + 1.1 * r.random(n)), 1.1 - 3.1 * out + r.normal(0, .25, n)) * g; vy = np.where(mouth, .15 + .5 * r.random(n), 2.95 * out * (.72 + .4 * r.random(n))) * g
     b = np.maximum(a, 0); e = (1 - np.exp(-1.6 * b)) / 1.6; x = x0 + vx * e; y = y0 - vy * e + .5 * 1.5 * g * b * b
     life = np.where(mouth, .55 + .3 * r.random(n), 1.0 + .7 * r.random(n)); k = b / life
-    al = np.where((a > 0) & (k < 1), np.clip(k / .06, 0, 1) * (1 - k) ** 1.5, 0) * np.where(mouth, .16, .085) * (.5 + r.random(n))
-    R = np.where(mouth, 11 + 20 * r.random(n), 9 + 24 * r.random(n)) * (1 + 1.9 * k)
+    al = np.where((a > 0) & (k < 1), np.clip(k / .06, 0, 1) * np.clip(1 - k, 0, 1) ** 1.5, 0) * np.where(mouth, .060, .085) * (.5 + r.random(n))
+    R = np.where(mouth, 8 + 30 * r.random(n), 9 + 24 * r.random(n)) * (1 + 1.9 * k)
     q = 4; buf = np.zeros((H // q, W // q), np.float32); dots(buf, (x - X0) / q, (y - Y0) / q, R / q, al)
     buf = cv2.resize(cv2.GaussianBlur(buf, (0, 0), 1.6), (W, H), interpolation=cv2.INTER_CUBIC)
+    y0_, y1_ = 860 - Y0, 1330 - Y0; Yg, Xg = np.mgrid[y0_:y1_, 0:W].astype(np.float32); rx = film.robo_x(t)
+    tx = cv2.remap(_turb(), (Xg - .55 * rx + 9 * np.sin(Yg / 37 + t * 3)) % 1024, (Yg + 70 * t) % 1024, cv2.INTER_LINEAR, borderMode=cv2.BORDER_WRAP)
+    buf[y0_:y1_] *= tx
     # broken up, so that it reads as powder rather than as fog
     return 1 - np.exp(-np.maximum(buf, 0) * 1.15)
 
@@ -108,9 +119,8 @@ def linear(f):
     sky, disc = heaven.at(t, shift=1.6 * (t - 9)); ny = heaven.Y1 - Y0
     out = G; out[:ny] += (1 - A[:ny]) * sky
     # powder
-    amb = np.array(plates_w(t)["sky"], np.float32)
     if 92 < f < 285:
-        p = puffs(t)[..., None]; lit = amb * 1.05 + .10 * float(amb.mean()) + np.array([.50, .44, .36], np.float32) * k["sun"] * .6
+        p = puffs(t)[..., None]; sl = snow_light(t); warm = min(k["dawn"] / .24, 1) * .6; lit = (sl * (1 - warm) + sl.mean() * np.array([1.12, .98, 1.02], np.float32) * warm) * 1.25 + np.array([.50, .44, .36], np.float32) * k["sun"] * .4
         out = out * (1 - p) + p * lit
     # the sun: glow and shafts, only from the part of the disc that shows
     if k["rise"] > .02:
@@ -130,6 +140,13 @@ def load_static(G, A, S):
     c, a, s, (x0, y0), (g, ga, gs) = _s; i = 1000 - Y0; G[i:], A[i:], S[i:] = g, ga, gs
     h, w = a.shape[:2]; iy, ix = y0 - Y0, x0 - X0; e = np.clip((np.arange(h)[::-1] + .5) / 26, 0, 1)[:, None, None].astype(np.float32)
     G[iy:iy+h, ix:ix+w] = G[iy:iy+h, ix:ix+w] * (1 - e) + c * e; A[iy:iy+h, ix:ix+w] = A[iy:iy+h, ix:ix+w] * (1 - e) + a * e; S[iy:iy+h, ix:ix+w] = S[iy:iy+h, ix:ix+w] * (1 - e[..., 0]) + s * e[..., 0]
+_sn = None
+def snow_light(t):
+    """The light the snow cover really returns at time t: flakes and powder are lit the same way."""
+    global _sn
+    if _sn is None:
+        plates.ground(0); P = plates._A[100:1000:9, 0, 330:800:7].astype(np.float32).reshape(-1, 14); _sn = [P[:, 3 * j: 3 * j + 3].mean(0) for j in range(4)]
+    w = plates_w(t); return sum(a * np.array(w[g], np.float32) for a, g in zip(_sn, ("sky", "sun", "moon", "fill"))).astype(np.float32)
 def plates_w(t):
     import stage_w; return stage_w.weights(t)
 
@@ -141,9 +158,9 @@ def finish(L, k, t, f):
     M = np.float32([[z, 0, PIV[0] - z * PIV[0] + z * X0], [0, z, PIV[1] - z * PIV[1] + p + z * Y0]])
     # pixel centres
     M[0, 2] += .5 * z - .5; M[1, 2] += .5 * z - .5
-    s = cv2.warpAffine(L, M, (1080, 1920), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE); s = np.maximum(s, 0); w = np.array(plates_w(t)["sky"], np.float32)
+    s = cv2.warpAffine(L, M, (1080, 1920), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE); s = np.maximum(s, 0)
     snow = 1 - float(film.smooth(t, 3.4, 7.6))
-    if snow > .01: a = flakes(t, snow)[..., None]; s = s * (1 - a) + a * (w * 1.5 + .012)
+    if snow > .01: a = flakes(t, snow)[..., None]; s = s * (1 - a) + a * snow_light(t) * 1.9
     m = float(film.smooth(t, 8.2, 10.8))
     if m > .01: s += motes(t, m, p)[..., None] * np.array([1.0, .70, .30], np.float32) * .85
     s *= VIG[..., None]
