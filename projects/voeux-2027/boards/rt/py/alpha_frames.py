@@ -44,7 +44,8 @@ def bounds(sc, m, t):
     x, y = film.px(A[:, 0], A[:, 1]), film.py(A[:, 2], A[:, 1])
     return x.min() - 40, x.max() + 40, y.min() - 40, 1568
 
-def main(frames, out, samples):
+def main(frames, out, samples, left=False):
+    """left: only what lies behind the machine, where the clippings are still falling."""
     sc = stage.reset(); stage.camera(sc); F = field.Field(sc); D = field.Daisies(sc, F)
     m = machine.load("alphetta", sc.collection); machine.detail_flail(m, sc.collection)
     L, mix = stage.rig(sc); K = machine.kicker(sc, [o for o in sc.collection.objects if o.name.startswith(("alphetta-", "hose", "d.", "d"))], "kick", 26, (1, .95, .90), (-1.0, -1.0, 1.5), (0, 3, .6), 2.2, "kick")
@@ -58,16 +59,20 @@ def main(frames, out, samples):
     fly = chaff(sc); stage.passes(sc); machine.matte()
     sc.render.use_motion_blur = True; sc.render.motion_blur_shutter = .30; sc.cycles.adaptive_threshold = .05
     for f in frames:
-        path = f"{out}/{f:04d}.exr"
+        path = f"{out}/{f:04d}{'L' if left else ''}.exr"
         if os.path.exists(path): continue
+        if left:
+            x0 = int(open(f"{out}/{f:04d}.xy").read().split()[0])
+            if x0 <= film.CX0: continue
         t = f / 30; b = time.time()
         if m["f0"] <= f <= m["f1"]: sc.frame_set(f); m["hose"](f); q = bounds(sc, m, t)
         else: sc.frame_set(f); m["hose"](m["f1"]); q = (film.CX0, film.CX1, 900, 1568)
         F.grow(t=t, mown=True); D.set(t=t, mown=True); fly(t); mix(stage.weights(t))
         # clippings fly beyond the machine
         hx = film.px(film.head_x(t), film.DIGIT_Z); q = (min(q[0], hx - 620), max(q[1], hx + 480), min(q[2], 900), q[3])
-        b4 = stage.region(sc, *q); open(f"{out}/{f:04d}.xy", "w").write(f"{b4[0]} {b4[1]}"); d = stage.render(sc, path + ".tmp.exr", samples); os.rename(path + ".tmp.exr", path)
+        if left: q = (film.CX0, x0 + 60, 900, 1568)
+        b4 = stage.region(sc, *q); open(path[:-4] + ".xy", "w").write(f"{b4[0]} {b4[1]}"); d = stage.render(sc, path + ".tmp.exr", samples); os.rename(path + ".tmp.exr", path)
         print(f"alpha {f} {time.time()-b:.1f}s", [round(v) for v in q], flush=True)
 
 if __name__ == "__main__":
-    a = sys.argv; main(range(int(a[1]), int(a[2]) + 1, int(a[3])), a[4], int(a[5]))
+    a = sys.argv; main(range(int(a[1]), int(a[2]) + 1, int(a[3])), a[4], int(a[5]), len(a) > 6)

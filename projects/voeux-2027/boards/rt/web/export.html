@@ -1,10 +1,11 @@
 <!doctype html><meta charset="utf-8">
-<style>@font-face{font-family:Montserrat;font-weight:900;font-style:normal;src:url(fonts/montserrat-latin-900-normal.woff2)}@font-face{font-family:Montserrat;font-weight:900;font-style:italic;src:url(fonts/montserrat-latin-900-italic.woff2)}@font-face{font-family:Montserrat;font-weight:800;font-style:italic;src:url(fonts/montserrat-latin-800-italic.woff2)}@font-face{font-family:Montserrat;font-weight:700;font-style:normal;src:url(fonts/montserrat-latin-700-normal.woff2)}</style>
-<script type="importmap">{"imports":{"three":"./assets/vendor/three.module.min.js"}}</script>
+<base href="/">
+<style>@font-face{font-family:Montserrat;font-weight:900;font-style:normal;src:url(/boards/rt/web/fonts/montserrat-latin-900-normal.woff2)}@font-face{font-family:Montserrat;font-weight:900;font-style:italic;src:url(/boards/rt/web/fonts/montserrat-latin-900-italic.woff2)}@font-face{font-family:Montserrat;font-weight:800;font-style:italic;src:url(/boards/rt/web/fonts/montserrat-latin-800-italic.woff2)}@font-face{font-family:Montserrat;font-weight:700;font-style:normal;src:url(/boards/rt/web/fonts/montserrat-latin-700-normal.woff2)}</style>
+<script type="importmap">{"imports":{"three":"/assets/vendor/three.module.min.js"}}</script>
 <script type="module">
-import { createMachines } from "./assets/js/machines-x.js";
-import * as story from "./assets/js/story.js";
-import { makeKit } from "./assets/js/core3d.js";
+import { createMachines } from "/assets/js/machines-x.js";
+import * as story from "/assets/js/story.js";
+import { makeKit } from "/assets/js/core3d.js";
 const m = await createMachines();
 const names = new Map();
 for (const [k, v] of Object.entries(m.robo.materials)) if (v.isMaterial) names.set(v, k);

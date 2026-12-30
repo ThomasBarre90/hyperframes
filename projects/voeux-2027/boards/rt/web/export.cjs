@@ -3,7 +3,8 @@ const fs = require("fs");
 const http = require("http");
 const path = require("path");
 (async () => {
-  const root = __dirname;
+  fs.mkdirSync(path.join(__dirname, "../model"), { recursive: true });
+  const root = path.join(__dirname, "../../.."); // the project: the page uses its models and logos
   const types = {
     ".html": "text/html",
     ".js": "text/javascript",
@@ -25,11 +26,11 @@ const path = require("path");
   const p = await b.newPage();
   p.on("console", (m) => console.log("page:", m.text()));
   p.on("pageerror", (e) => console.log("error:", e.message));
-  await p.goto(`http://localhost:${srv.address().port}/export.html`);
+  await p.goto(`http://localhost:${srv.address().port}/boards/rt/web/export.html`);
   await p.waitForFunction(() => window.ready, null, { timeout: 90000 });
   for (const w of ["robo", "alphetta"]) {
     const d = await p.evaluate((w) => window.dump(w), w);
-    fs.writeFileSync(path.join(root, "../model", w + ".json"), JSON.stringify(d));
+    fs.writeFileSync(path.join(__dirname, "../model", w + ".json"), JSON.stringify(d));
     console.log(
       w,
       d.f0,

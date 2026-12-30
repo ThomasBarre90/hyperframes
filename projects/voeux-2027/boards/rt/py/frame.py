@@ -119,8 +119,10 @@ def linear(f):
             p = f"../o/robo/{f:04d}{tag}.exr"
             if os.path.exists(p): place(G, A, S, M, p, max(X0, math.floor(a)), math.floor(c))
     if 429 <= f <= 639:
-        p = f"../o/alpha/{f:04d}.exr"
-        if os.path.exists(p): x0, y0 = origin(p); place(G, A, S, M, p, x0, y0)
+        load_static(G, A, S, film.ss(.10, .30, t - film.mown_at(film.wx(gx, film.DIGIT_Z))))
+        for tag in ("L", ""):
+            p = f"../o/alpha/{f:04d}{tag}.exr"
+            if os.path.exists(p): x0, y0 = origin(p); place(G, A, S, M, p, x0, y0)
     if f > 480:                                   # light reaches the stubble once the digits are down
         X = film.wx(gx, film.DIGIT_Z); up = film.ss(.1, .9, t - film.mown_at(X)); Yr = np.arange(1270, 1340) + .5; band = np.exp(-((Yr - 1304) / 9.) ** 2)[:, None] * up[None] * ((X > film.wx(20, 1.3)) & (X < film.wx(1010, 1.3)))[None]
         j = 1270 - Y0; G[j:j + 70] *= (1 + .55 * band * (1 - np.clip(M[j:j + 70] * 2, 0, 1)))[..., None].astype(np.float32)
@@ -143,12 +145,15 @@ def linear(f):
     return out, k
 def origin(p): return tuple(map(int, open(p[:-4] + ".xy").read().split()))
 _s = None
-def load_static(G, A, S):
+def load_static(G, A, S, on=None):
+    """The mown meadow; `on` (one weight per column) says where the flail has already been."""
     global _s
-    if _s is None: c, a, s, m = crop("../o/alpha/0640.exr"); _s = (c, a, s, origin("../o/alpha/0640.exr"), plates.ground(19.5))
-    c, a, s, (x0, y0), (g, ga, gs) = _s; i = 1000 - Y0; G[i:], A[i:], S[i:] = g, ga, gs
-    h, w = a.shape[:2]; iy, ix = y0 - Y0, x0 - X0; e = np.clip((np.arange(h)[::-1] + .5) / 26, 0, 1)[:, None, None].astype(np.float32)
-    G[iy:iy+h, ix:ix+w] = G[iy:iy+h, ix:ix+w] * (1 - e) + c * e; A[iy:iy+h, ix:ix+w] = A[iy:iy+h, ix:ix+w] * (1 - e) + a * e; S[iy:iy+h, ix:ix+w] = S[iy:iy+h, ix:ix+w] * (1 - e[..., 0]) + s * e[..., 0]
+    if _s is None:
+        c, a, s, m = crop("../o/alpha/0640.exr"); x0, y0 = origin("../o/alpha/0640.exr"); g, ga, gs = (q.copy() for q in plates.ground(19.5)); h = a.shape[0]; j = 1000 - y0
+        e = np.clip((np.arange(h)[::-1] + .5) / 26, 0, 1)[:, None, None].astype(np.float32); e, c, a, s = e[j:], c[j:], a[j:], s[j:]; n = len(e)
+        g[:n] = g[:n] * (1 - e) + c * e; ga[:n] = ga[:n] * (1 - e) + a * e; gs[:n] = gs[:n] * (1 - e[..., 0]) + s * e[..., 0]; _s = (g, ga, gs)
+    g, ga, gs = _s; i = 1000 - Y0; k = np.ones(W, np.float32) if on is None else on.astype(np.float32); K = k[None, :, None]
+    G[i:] = G[i:] * (1 - K) + g * K; A[i:] = A[i:] * (1 - K) + ga * K; S[i:] = S[i:] * (1 - k[None]) + gs * k[None]
 _sn = None
 def snow_light(t):
     """The light the snow cover really returns at time t: flakes and powder are lit the same way."""

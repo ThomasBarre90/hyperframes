@@ -691,7 +691,7 @@ export async function buildAlphetta(THREE, kit, images = {}) {
     c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
     for (const side of [-1, 1]) {
       const name = decal(c, 0.95, (0.95 * c.height) / c.width);
-      name.position.set(1.15, (CAB.y0 + CAB.yg) / 2, side > 0 ? CAB.z1 + 0.024 : CAB.z0 - 0.024);
+      name.position.set(1.15, (CAB.y0 + CAB.yg) / 2, side > 0 ? CAB.z1 + 0.0015 : CAB.z0 - 0.0015);
       if (side < 0) name.rotation.y = Math.PI;
       C.add(name);
     }
@@ -833,7 +833,7 @@ export async function buildAlphetta(THREE, kit, images = {}) {
   }
   for (const s of [-1, 1]) {
     const st = decal(b1, 1.9, 0.2);
-    st.position.set(1.45, 0.02, s * 0.152);
+    st.position.set(1.45, 0.02, s * 0.1315);
     if (s < 0) st.rotation.y = Math.PI;
     A.boom1.add(st);
   }
@@ -881,7 +881,7 @@ export async function buildAlphetta(THREE, kit, images = {}) {
   if (images.armName) {
     for (const s of [-1, 1]) {
       const n = decal(images.armName, 1.15, 0.15);
-      n.position.set(1.1, 0, s * 0.142);
+      n.position.set(1.1, 0, s * 0.1215);
       if (s < 0) n.rotation.y = Math.PI;
       A.boom2.add(n);
     }
@@ -943,14 +943,6 @@ export async function buildAlphetta(THREE, kit, images = {}) {
       ),
       M.black,
     );
-    const hubG = add(
-      flail,
-      new THREE.CylinderGeometry(0.07, 0.07, 0.06, 18).rotateZ(Math.PI / 2),
-      M.steel,
-      EDGE.steel,
-      40,
-    );
-    hubG.position.set(x + Math.sign(x) * 0.03, -0.8, 0);
   }
   const hroller = add(
     flail,
