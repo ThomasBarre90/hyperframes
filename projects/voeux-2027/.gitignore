@@ -1,0 +1,7 @@
+renders/
+snapshots/
+.hyperframes/
+node_modules/
+boards/stills/
+assets/audio/musique.mp3
+boards/.posed.html

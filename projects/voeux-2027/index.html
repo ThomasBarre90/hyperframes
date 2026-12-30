@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1080, height=1920" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <script type="importmap">
+      { "imports": { "three": "./assets/vendor/three.module.min.js" } }
+    </script>
+    <!-- "Une année qui pousse": one continuous shot from a snowy night to a spring dawn.
+         0.0 night, 3.1 the roboCOMPACT blows the snow off the horizon and 2027 grows in its wake,
+         8.48 the orchestra enters on the sunrise, 11.2 the camera tilts up for the wishes, 14.3 the
+         Alphetta drives along the horizon, its flail head passes against the lens and mows 2027
+         until 18.8; 20.1 the logo. -->
+    <style>
+      :root {
+        --orange: #ed7e0c;
+        --ink: #ffffff;
+        --gold: #ffd27a;
+      }
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        width: 1080px;
+        height: 1920px;
+        overflow: hidden;
+        background: #03080f;
+      }
+      #root {
+        position: relative;
+        width: 1080px;
+        height: 1920px;
+        overflow: hidden;
+        background: #03080f;
+        font-family: "Montserrat", sans-serif;
+        color: var(--ink);
+      }
+      #meadow {
+        position: absolute;
+        inset: 0;
+        width: 1080px;
+        height: 1920px;
+        display: block;
+      }
+      /* 696 px wide: inside the TikTok, Reels and Shorts clear bands. */
+      .copy {
+        position: absolute;
+        left: 192px;
+        right: 192px;
+        text-align: center;
+      }
+      .copy > * {
+        display: block;
+      }
+      .line {
+        display: block;
+        white-space: nowrap;
+      }
+      .line span {
+        display: inline-block;
+      }
+      .kicker {
+        font-weight: 700;
+        font-size: 38px;
+        letter-spacing: 0.2em;
+        text-transform: uppercase;
+        color: #ff9a2e;
+      }
+      .head {
+        margin-top: 18px;
+        font-weight: 900;
+        font-size: 94px;
+        line-height: 1.04;
+        letter-spacing: -0.02em;
+      }
+      .sub {
+        margin-top: 28px;
+        font-weight: 600;
+        font-size: 46px;
+        line-height: 1.32;
+        color: #e4ebf0;
+      }
+      .soft {
+        font-weight: 800;
+        font-size: 68px;
+        line-height: 1.18;
+        letter-spacing: -0.01em;
+      }
+      .greet {
+        font-weight: 900;
+        font-size: 118px;
+        line-height: 1.02;
+        letter-spacing: -0.02em;
+        text-shadow: 0 6px 44px rgba(20, 24, 60, 0.45);
+      }
+      .wish {
+        font-weight: 900;
+        font-size: 87px;
+        line-height: 1.08;
+        letter-spacing: -0.02em;
+        text-shadow: 0 6px 44px rgba(20, 24, 60, 0.5);
+      }
+      .wish .gold {
+        color: var(--gold);
+      }
+      .sign {
+        margin-top: 38px;
+        font-weight: 600;
+        font-size: 41px;
+        line-height: 1.34;
+        text-shadow: 0 3px 24px rgba(20, 24, 60, 0.55);
+      }
+      /* The logo PNG is square with a wide margin: the box crops it to the drawing. */
+      .logo {
+        position: absolute;
+        left: 330px;
+        top: 930px;
+        width: 420px;
+        height: 346px;
+        overflow: hidden;
+      }
+      /* A soft dusk behind the white and yellow logo, against the bright sky. */
+      #s4-shade {
+        position: absolute;
+        left: 90px;
+        top: 790px;
+        width: 900px;
+        height: 600px;
+        background: radial-gradient(closest-side, rgba(38, 24, 62, 0.62) 0%, rgba(38, 24, 62, 0.4) 45%, rgba(38, 24, 62, 0) 100%);
+      }
+      .logo img {
+        position: absolute;
+        width: 566px;
+        height: 566px;
+        left: -79px;
+        top: -87px;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="24.2" data-width="1080" data-height="1920">
+      <canvas id="meadow" data-layout-allow-overflow width="1080" height="1920"></canvas>
+
+      <div id="s1" class="clip copy" data-start="0" data-duration="4.1" data-track-index="1" style="top: 340px">
+        <div class="kicker" id="s1-kicker">Fin d'année</div>
+        <div class="head" id="s1-head"><span class="line">2026 s'achève</span></div>
+        <div class="sub" id="s1-sub"><span class="line">Merci pour cette belle</span><span class="line">saison à vos côtés</span></div>
+      </div>
+
+      <div id="s2" class="clip copy" data-start="4.2" data-duration="3.6" data-track-index="1" style="top: 430px">
+        <div class="soft"><span class="line">Une nouvelle</span><span class="line">saison se prépare…</span></div>
+      </div>
+
+      <div id="s3" class="clip copy" data-start="8.2" data-duration="3.8" data-track-index="1" style="top: 350px">
+        <div class="greet">
+          <span class="line"><span>Belle</span> <span>et</span></span>
+          <span class="line"><span>heureuse</span></span>
+          <span class="line"><span>année</span></span>
+        </div>
+      </div>
+
+      <div id="s4-shade" class="clip" data-start="12.2" data-duration="12" data-track-index="3"></div>
+      <div id="s4" class="clip copy" data-start="12.2" data-duration="12" data-track-index="1" style="top: 310px">
+        <div class="wish">
+          <span class="line"><span>Que</span> <span class="gold">2027</span> <span>fasse</span></span>
+          <span class="line"><span>pousser</span> <span>vos</span></span>
+          <span class="line"><span>plus</span> <span>beaux</span></span>
+          <span class="line"><span>projets&nbsp;!</span></span>
+        </div>
+        <div class="sign" id="s4-sign"><span class="line">Toute l'équipe Energreen France</span><span class="line">vous souhaite de joyeuses fêtes</span></div>
+      </div>
+      <div id="s4-logo" class="clip logo" data-start="12.2" data-duration="12" data-track-index="2">
+        <img id="s4-logo-img" data-layout-allow-overflow src="assets/logos/energreen-blanc.png" alt="Energreen" />
+      </div>
+
+      <!-- Music cut so that the orchestra enters at 8.48 s and ends on the chord at 23 s (boards/make_sound.py);
+           wind over the night, birds at dawn, and an engine for each machine. -->
+      <audio id="musique" src="assets/audio/musique.mp3" data-start="0" data-duration="24.2" data-track-index="10" data-volume="0.82"></audio>
+      <audio id="vent" src="assets/audio/vent.mp3" data-start="0" data-duration="8.9" data-track-index="11" data-volume="0.85"></audio>
+      <audio id="oiseaux" src="assets/audio/oiseaux.mp3" data-start="8.1" data-duration="16" data-track-index="12" data-volume="0.8"></audio>
+      <audio id="robot" src="assets/audio/robot.mp3" data-start="3" data-duration="4.8" data-track-index="13" data-volume="0.6"></audio>
+      <audio id="bras" src="assets/audio/bras.mp3" data-start="14.2" data-duration="6.4" data-track-index="14" data-volume="0.6"></audio>
+    </div>
+
+    <script>
+      (function () {
+        var D = 24.2;
+        var clock = { t: 0 };
+        var host = (window.__meadowHost = { clock: clock, render: null });
+        window.__hf = window.__hf || {};
+        window.__hf.buildReady = window.__hf.buildReady || {};
+        window.__hf.buildReady.main = new Promise(function (resolve, reject) {
+          host.ready = resolve;
+          host.failed = reject;
+        });
+        var tl = gsap.timeline({ paused: true });
+        tl.to(clock, { t: D, duration: D, ease: "none", onUpdate: function () { if (host.render) host.render(clock.t); } }, 0);
+
+        var blurIn = { opacity: 0, filter: "blur(10px)" };
+        function show(sel, at, dur, stagger) {
+          tl.fromTo(sel, blurIn, { opacity: 1, filter: "blur(0px)", duration: dur || 0.7, stagger: stagger || 0, ease: "power2.out" }, at);
+        }
+        function hide(sel, at) {
+          tl.to(sel, { opacity: 0, filter: "blur(10px)", duration: 0.35, ease: "power2.in" }, at);
+        }
+        // 1. Night
+        show("#s1-kicker", 0.35, 0.6);
+        show("#s1-head", 0.55, 0.8);
+        show("#s1-sub .line", 1.3, 0.7, 0.14);
+        hide("#s1", 3.7);
+        // 2. First shoots
+        show("#s2 .line", 4.4, 0.8, 0.2);
+        hide("#s2", 7.4);
+        // 3. Dawn: each word comes up with the light
+        tl.fromTo("#s3 .line > span", { opacity: 0, y: 46, filter: "blur(8px)" }, { opacity: 1, y: 0, filter: "blur(0px)", duration: 0.9, stagger: 0.17, ease: "expo.out" }, 8.4);
+        tl.to("#s3", { opacity: 0, y: 150, filter: "blur(8px)", duration: 0.55, ease: "power2.in" }, 11.35);
+        // 4. The wishes, once the camera has tilted to the sky
+        tl.fromTo("#s4 .wish .line > span", { opacity: 0, y: -34, filter: "blur(8px)" }, { opacity: 1, y: 0, filter: "blur(0px)", duration: 0.8, stagger: 0.13, ease: "expo.out" }, 12.5);
+        tl.fromTo("#s4-shade", { opacity: 0 }, { opacity: 1, duration: 1.4, ease: "sine.inOut" }, 19.6);
+        show("#s4-sign .line", 13.75, 0.7, 0.14);
+        tl.fromTo("#s4-logo-img", { opacity: 0, scale: 0.9, transformOrigin: "50% 46%" }, { opacity: 1, scale: 1, duration: 0.9, ease: "expo.out" }, 20.1);
+
+        window.__timelines = window.__timelines || {};
+        window.__timelines["main"] = tl;
+      })();
+    </script>
+    <script type="module">
+      import { createMeadow, smooth, lerp } from "./assets/js/meadow.js";
+      import { createMachines, BAND } from "./assets/js/machines.js";
+      import * as story from "./assets/js/story.js";
+      const host = window.__meadowHost;
+      try {
+        const machines = await createMachines();
+        const meadow = await createMeadow(document.getElementById("meadow"), {
+          text: "2027",
+          times: { sprout: 3.9 },
+          grownAt: story.grownAt,
+          mownAt: story.mownAt,
+          snowBits: story.snowBits(),
+          leafBits: story.leafBits(),
+          band: BAND,
+        });
+        host.render = (t) => {
+          const tilt = smooth(t, 11.15, 13.6);
+          const dawn = 0.24 * smooth(t, 3.4, 7.2) + 0.76 * smooth(t, 7.0, 9.9);
+          const sunPow = smooth(t, 7.35, 9.3);
+          let machine = null;
+          let behind = null;
+          if (t > story.ROBO.from && t < story.ROBO.to) {
+            machines.drawRobo(story.roboX(t), t, { dawn, sunPow });
+            machine = machines.canvas;
+          } else if (t > story.PASS.from && t < story.PASS.to) {
+            machines.drawPass(story.machineX(t), story.headX(t), 0, t, { dawn, sunPow });
+            machine = machines.canvas;
+            behind = machines.farCanvas;
+          }
+          meadow.render(t, {
+            dawn,
+            sunPow,
+            sun: smooth(t, 6.8, 10.8),
+            snow: 1 - smooth(t, 3.4, 7.6),
+            motes: smooth(t, 8.2, 10.8),
+            // The same shot as ever: a slow push on the digits, then a tilt up to the open sky.
+            zoom: lerp(1, 1.06, smooth(t, 0, 11.15)) - 0.1 * tilt,
+            pan: 372 * tilt,
+            plow: story.plowX(t),
+            cut: story.cutX(t),
+            head: story.headShadow(t),
+            behind,
+            machine,
+          });
+        };
+        host.render(host.clock.t);
+        host.ready();
+      } catch (err) {
+        host.failed(err);
+      }
+    </script>
+  </body>
+</html>
