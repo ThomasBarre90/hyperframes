@@ -14,4 +14,4 @@ $P alpha_frames.py 555 612 1 ../o/alpha 16 left               # clippings fallin
 [ -f ../o/plates.f16 ] || $P plates.py
 for o in 0 1 2; do $P place_all.py 3 $o & done; wait         # the Alphetta laid over the meadow
 for o in 0 1 2; do $P sequence.py 0 725 3 $o & done; wait     # sky, light, powder, grade
-$P encode.py ../../../assets/video/prairie.mp4 13 strict
+$P encode.py ../../../assets/video/prairie.mp4 14 strict
