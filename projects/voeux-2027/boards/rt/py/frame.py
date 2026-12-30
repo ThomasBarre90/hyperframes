@@ -25,7 +25,7 @@ def place(G, A, S, M, path, x0, y0, feather=26):
     ramp = lambda n: np.clip((np.arange(n) + .5) / feather, 0, 1).astype(np.float32)
     if x0 > X0: e *= ramp(w)[None]
     if x0 + w < X1: e *= ramp(w)[::-1][None]
-    if y0 + h < Y1: e *= ramp(h)[::-1][:, None]
+    if y0 + h < 1568: e *= ramp(h)[::-1][:, None]      # past that row the lens sees nothing
     bg, ba = G[iy:iy + h, ix:ix + w], A[iy:iy + h, ix:ix + w]
     d = np.abs(c - bg).max(-1) / (np.maximum(c, bg).max(-1) + .05) + np.abs(a - ba)[..., 0]
     d = cv2.GaussianBlur(d, (0, 0), 5); k = film.ss(.10, .30, d).astype(np.float32)
@@ -107,6 +107,29 @@ def rays(vis, sx, sy, n=36, reach=.78):
         acc += w * cv2.warpAffine(v, Mx, (v.shape[1], v.shape[0]), flags=cv2.INTER_LINEAR); tot += w
     return cv2.resize(cv2.GaussianBlur(acc / tot, (0, 0), 1.2), (W, H), interpolation=cv2.INTER_CUBIC)
 
+B0, B1, F0 = 540, 1568, 1318                      # rows the pass touches; first row of the near grass
+def placed(f):
+    """The Alphetta over the meadow, before wind and light effects. Kept on disk: its neighbours need it too."""
+    p = f"../o/place/{f:04d}.npy"
+    if not os.path.exists(p):
+        t = f / 30; i = 1000 - Y0; G = np.zeros((H, W, 3), np.float32); A = np.zeros((H, W, 1), np.float32); S = np.zeros((H, W), np.float32); M = np.zeros((H, W), np.float32)
+        G[i:], A[i:], S[i:] = plates.ground(t); load_static(G, A, S, film.ss(.10, .30, t - film.mown_at(film.wx(gx, film.DIGIT_Z))))
+        for tag in ("L", ""):
+            q = f"../o/alpha/{f:04d}{tag}.exr"
+            if os.path.exists(q): x0, y0 = origin(q); place(G, A, S, M, q, x0, y0)
+        os.makedirs("../o/place", exist_ok=True); np.save(p[:-4] + ".tmp.npy", np.concatenate([G, A, S[..., None], M[..., None]], -1)[B0 - Y0:B1 - Y0].astype(np.float16)); os.replace(p[:-4] + ".tmp.npy", p)
+    return np.load(p, mmap_mode="r")
+
+def pass_by(f, G, A, S, M, sigma=5.0):
+    """In low sun a shadow has soft edges, and it sweeps the grass at our feet in a single frame:
+    spread that light over a few frames, more and more towards the lens."""
+    a, b = B0 - Y0, B1 - Y0; q = placed(f).astype(np.float32); G[a:b], A[a:b], S[a:b], M[a:b] = q[..., :3], q[..., 3:4], q[..., 4], q[..., 5]
+    n = int(3 * sigma); acc = 0; tot = 0
+    for d in range(-n, n + 1):
+        w = math.exp(-.5 * (d / sigma) ** 2); acc = acc + w * placed(min(max(f + d, 429), 639))[F0 - B0:, :, :3].astype(np.float32); tot += w
+    y = np.arange(F0, B1) + .5; k = film.ss(1326, 1410, y).astype(np.float32)[:, None, None]; k = k * (1 - np.clip(M[F0 - Y0:b] * 2, 0, 1))[..., None]
+    G[F0 - Y0:b] = G[F0 - Y0:b] * (1 - k) + acc / tot * k
+
 def linear(f):
     """The world canvas at frame f, before the camera move."""
     t = f / 30; k = film.look(t); G = np.zeros((H, W, 3), np.float32); A = np.zeros((H, W, 1), np.float32); S = np.zeros((H, W), np.float32); M = np.zeros((H, W), np.float32)
@@ -118,11 +141,7 @@ def linear(f):
         for tag, (a, b, c, d) in (("b", (x - 780, x - 326, 830, 1296)), ("a", (x - 330, x + 520, 830, 1500))):
             p = f"../o/robo/{f:04d}{tag}.exr"
             if os.path.exists(p): place(G, A, S, M, p, max(X0, math.floor(a)), math.floor(c))
-    if 429 <= f <= 639:
-        load_static(G, A, S, film.ss(.10, .30, t - film.mown_at(film.wx(gx, film.DIGIT_Z))))
-        for tag in ("L", ""):
-            p = f"../o/alpha/{f:04d}{tag}.exr"
-            if os.path.exists(p): x0, y0 = origin(p); place(G, A, S, M, p, x0, y0)
+    if 429 <= f <= 639: pass_by(f, G, A, S, M)
     if f > 480:                                   # light reaches the stubble once the digits are down
         X = film.wx(gx, film.DIGIT_Z); up = film.ss(.1, .9, t - film.mown_at(X)); Yr = np.arange(1270, 1340) + .5; band = np.exp(-((Yr - 1304) / 9.) ** 2)[:, None] * up[None] * ((X > film.wx(20, 1.3)) & (X < film.wx(1010, 1.3)))[None]
         j = 1270 - Y0; G[j:j + 70] *= (1 + .55 * band * (1 - np.clip(M[j:j + 70] * 2, 0, 1)))[..., None].astype(np.float32)
