@@ -1,0 +1,61 @@
+<!doctype html><meta charset="utf-8">
+<style>@font-face{font-family:Montserrat;font-weight:900;font-style:normal;src:url(fonts/montserrat-latin-900-normal.woff2)}@font-face{font-family:Montserrat;font-weight:900;font-style:italic;src:url(fonts/montserrat-latin-900-italic.woff2)}@font-face{font-family:Montserrat;font-weight:800;font-style:italic;src:url(fonts/montserrat-latin-800-italic.woff2)}@font-face{font-family:Montserrat;font-weight:700;font-style:normal;src:url(fonts/montserrat-latin-700-normal.woff2)}</style>
+<script type="importmap">{"imports":{"three":"./assets/vendor/three.module.min.js"}}</script>
+<script type="module">
+import { createMachines } from "./assets/js/machines-x.js";
+import * as story from "./assets/js/story.js";
+import { makeKit } from "./assets/js/core3d.js";
+const m = await createMachines();
+const names = new Map();
+for (const [k, v] of Object.entries(m.robo.materials)) if (v.isMaterial) names.set(v, k);
+const b64 = (a) => { const u = new Uint8Array(a.buffer, a.byteOffset, a.byteLength); let s = ""; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode(...u.subarray(i, i + 32768)); return btoa(s); };
+const geos = new Map(), geoList = [], mats = new Map(), matList = [];
+const geo = (g) => {
+  if (!geos.has(g)) {
+    geos.set(g, geoList.length);
+    const p = g.attributes.position, uv = g.attributes.uv;
+    geoList.push({ pos: b64(new Float32Array(p.array)), uv: uv ? b64(new Float32Array(uv.array)) : null, idx: g.index ? b64(new Uint32Array(g.index.array)) : null });
+  }
+  return geos.get(g);
+};
+const mat = (o) => {
+  if (!mats.has(o)) {
+    mats.set(o, matList.length);
+    const img = o.map?.image;
+    let map = null;
+    if (img) { const c = document.createElement("canvas"); c.width = img.width; c.height = img.height; c.getContext("2d").drawImage(img, 0, 0); map = c.toDataURL("image/png"); }
+    matList.push({ name: names.get(o) ?? null, type: o.type, hex: "#" + o.color.getHexString(), transparent: o.transparent, opacity: o.opacity, map, repeat: o.map ? [o.map.repeat.x, o.map.repeat.y] : null });
+  }
+  return mats.get(o);
+};
+const flat = (root) => { const L = []; const walk = (o, p) => { if (o.isLineSegments || o.isSprite || !o.visible) return; const i = L.length; L.push([o, p]); for (const c of o.children) walk(c, i); }; walk(root, -1); return L; };
+const trs = (o) => [...o.position.toArray(), ...o.quaternion.toArray(), ...o.scale.toArray()];
+window.dump = (which) => {
+  geos.clear(); geoList.length = 0; mats.clear(); matList.length = 0;
+  const [from, to, root] = which === "robo" ? [story.ROBO.from, story.ROBO.to, m.robo.root] : [story.PASS.from, story.PASS.to, m.alphetta.root];
+  const st = { dawn: 1, sunPow: 1 };
+  const pose = (t) => which === "robo" ? m.drawRobo(story.roboX(t), t, st) : m.drawPass(story.machineX(t), story.headX(t), 0, t, st);
+  const f0 = Math.ceil(from * 30), f1 = Math.floor(to * 30);
+  pose((f0 + f1) / 60);
+  const L = flat(root);
+  const times = []; // three samples per frame: shutter open, middle, shutter closed
+  for (let f = f0; f <= f1; f++) for (const d of [-0.25, 0, 0.25]) times.push(f + d);
+  const tracks = L.map(() => []), inst = new Map(), hoses = [];
+  L.forEach(([o], i) => { if (o.isInstancedMesh) inst.set(i, []); });
+  const live = L.findIndex(([o]) => o.isMesh && o.geometry.type === "TubeGeometry" && which !== "robo" && o.parent === m.alphetta.parts.arm.boom2);
+  for (const f of times) {
+    pose(f / 30);
+    L.forEach(([o], i) => tracks[i].push(...trs(o)));
+    if (Number.isInteger(f)) {
+      for (const [i, a] of inst) a.push(...L[i][0].instanceMatrix.array);
+      if (live >= 0) hoses.push(b64(new Float32Array(L[live][0].geometry.attributes.position.array)));
+    }
+  }
+  const same = (a) => { for (let i = 10; i < a.length; i++) if (Math.abs(a[i] - a[i % 10]) > 1e-6) return false; return true; };
+  const nodes = L.map(([o, p], i) => ({ name: o.name || "", type: o.type, parent: p, geo: o.isMesh ? geo(o.geometry) : null, mat: o.isMesh ? mat(o.material) : null, trs: same(tracks[i]) ? tracks[i].slice(0, 10) : null, track: same(tracks[i]) ? null : b64(new Float32Array(tracks[i])), inst: inst.has(i) ? b64(new Float32Array(inst.get(i))) : null, count: o.isInstancedMesh ? o.count : 0 }));
+  return { which, f0, f1, nodes, geos: geoList, mats: matList, hose: live, hoses };
+};
+window.story = story;
+m.alphetta.parts.arm.tools.flail.name = "flail"; m.alphetta.parts.cab.name = "cab"; m.robo.root.name = "robo"; m.blower.name = "blower";
+window.ready = true;
+</script>

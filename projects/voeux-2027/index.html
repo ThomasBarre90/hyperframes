@@ -4,19 +4,16 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=1080, height=1920" />
     <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
-    <script type="importmap">
-      { "imports": { "three": "./assets/vendor/three.module.min.js" } }
-    </script>
     <!-- "Une année qui pousse": one continuous shot from a snowy night to a spring dawn.
          0.0 night, 3.1 the roboCOMPACT blows the snow off the horizon and 2027 grows in its wake,
          8.48 the orchestra enters on the sunrise, 11.2 the camera tilts up for the wishes, 14.3 the
          Alphetta drives along the horizon, its flail head passes against the lens and mows 2027
-         until 18.8; 20.1 the logo. -->
+         until 18.8; 20.1 the logo.
+         The picture is ray traced (boards/rt) and plays as one muted plate; words, logo and sound live here. -->
     <style>
       :root {
-        --orange: #ed7e0c;
+        --orange: #ed7e0c; /* the orange of the client's roboCOMPACT and ALPHETTA logo files */
         --ink: #ffffff;
-        --gold: #ffd27a;
       }
       * {
         margin: 0;
@@ -39,12 +36,12 @@
         font-family: "Montserrat", sans-serif;
         color: var(--ink);
       }
-      #meadow {
+      #prairie {
         position: absolute;
         inset: 0;
         width: 1080px;
         height: 1920px;
-        display: block;
+        object-fit: cover;
       }
       /* 696 px wide: inside the TikTok, Reels and Shorts clear bands. */
       .copy {
@@ -68,7 +65,7 @@
         font-size: 38px;
         letter-spacing: 0.2em;
         text-transform: uppercase;
-        color: #ff9a2e;
+        color: var(--orange);
       }
       .head {
         margin-top: 18px;
@@ -104,8 +101,8 @@
         letter-spacing: -0.02em;
         text-shadow: 0 6px 44px rgba(20, 24, 60, 0.5);
       }
-      .wish .gold {
-        color: var(--gold);
+      .wish .year {
+        color: var(--orange);
       }
       .sign {
         margin-top: 38px;
@@ -143,7 +140,7 @@
   </head>
   <body>
     <div id="root" data-composition-id="main" data-start="0" data-duration="24.2" data-width="1080" data-height="1920">
-      <canvas id="meadow" data-layout-allow-overflow width="1080" height="1920"></canvas>
+      <video id="prairie" class="clip" src="assets/video/prairie.mp4" data-start="0" data-duration="24.2" data-track-index="0" muted playsinline></video>
 
       <div id="s1" class="clip copy" data-start="0" data-duration="4.1" data-track-index="1" style="top: 340px">
         <div class="kicker" id="s1-kicker">Fin d'année</div>
@@ -166,7 +163,7 @@
       <div id="s4-shade" class="clip" data-start="12.2" data-duration="12" data-track-index="3"></div>
       <div id="s4" class="clip copy" data-start="12.2" data-duration="12" data-track-index="1" style="top: 310px">
         <div class="wish">
-          <span class="line"><span>Que</span> <span class="gold">2027</span> <span>fasse</span></span>
+          <span class="line"><span>Que</span> <span class="year">2027</span> <span>fasse</span></span>
           <span class="line"><span>pousser</span> <span>vos</span></span>
           <span class="line"><span>plus</span> <span>beaux</span></span>
           <span class="line"><span>projets&nbsp;!</span></span>
@@ -181,24 +178,14 @@
            wind over the night, birds at dawn, and an engine for each machine. -->
       <audio id="musique" src="assets/audio/musique.mp3" data-start="0" data-duration="24.2" data-track-index="10" data-volume="0.82"></audio>
       <audio id="vent" src="assets/audio/vent.mp3" data-start="0" data-duration="8.9" data-track-index="11" data-volume="0.85"></audio>
-      <audio id="oiseaux" src="assets/audio/oiseaux.mp3" data-start="8.1" data-duration="16" data-track-index="12" data-volume="0.8"></audio>
+      <audio id="oiseaux" src="assets/audio/oiseaux.mp3" data-start="8.1" data-duration="16" data-track-index="12" data-volume="0.4"></audio>
       <audio id="robot" src="assets/audio/robot.mp3" data-start="3" data-duration="4.8" data-track-index="13" data-volume="0.6"></audio>
       <audio id="bras" src="assets/audio/bras.mp3" data-start="14.2" data-duration="6.4" data-track-index="14" data-volume="0.6"></audio>
     </div>
 
     <script>
       (function () {
-        var D = 24.2;
-        var clock = { t: 0 };
-        var host = (window.__meadowHost = { clock: clock, render: null });
-        window.__hf = window.__hf || {};
-        window.__hf.buildReady = window.__hf.buildReady || {};
-        window.__hf.buildReady.main = new Promise(function (resolve, reject) {
-          host.ready = resolve;
-          host.failed = reject;
-        });
         var tl = gsap.timeline({ paused: true });
-        tl.to(clock, { t: D, duration: D, ease: "none", onUpdate: function () { if (host.render) host.render(clock.t); } }, 0);
 
         var blurIn = { opacity: 0, filter: "blur(10px)" };
         function show(sel, at, dur, stagger) {
@@ -227,58 +214,6 @@
         window.__timelines = window.__timelines || {};
         window.__timelines["main"] = tl;
       })();
-    </script>
-    <script type="module">
-      import { createMeadow, smooth, lerp } from "./assets/js/meadow.js";
-      import { createMachines, BAND } from "./assets/js/machines.js";
-      import * as story from "./assets/js/story.js";
-      const host = window.__meadowHost;
-      try {
-        const machines = await createMachines();
-        const meadow = await createMeadow(document.getElementById("meadow"), {
-          text: "2027",
-          times: { sprout: 3.9 },
-          grownAt: story.grownAt,
-          mownAt: story.mownAt,
-          snowBits: story.snowBits(),
-          leafBits: story.leafBits(),
-          band: BAND,
-        });
-        host.render = (t) => {
-          const tilt = smooth(t, 11.15, 13.6);
-          const dawn = 0.24 * smooth(t, 3.4, 7.2) + 0.76 * smooth(t, 7.0, 9.9);
-          const sunPow = smooth(t, 7.35, 9.3);
-          let machine = null;
-          let behind = null;
-          if (t > story.ROBO.from && t < story.ROBO.to) {
-            machines.drawRobo(story.roboX(t), t, { dawn, sunPow });
-            machine = machines.canvas;
-          } else if (t > story.PASS.from && t < story.PASS.to) {
-            machines.drawPass(story.machineX(t), story.headX(t), 0, t, { dawn, sunPow });
-            machine = machines.canvas;
-            behind = machines.farCanvas;
-          }
-          meadow.render(t, {
-            dawn,
-            sunPow,
-            sun: smooth(t, 6.8, 10.8),
-            snow: 1 - smooth(t, 3.4, 7.6),
-            motes: smooth(t, 8.2, 10.8),
-            // The same shot as ever: a slow push on the digits, then a tilt up to the open sky.
-            zoom: lerp(1, 1.06, smooth(t, 0, 11.15)) - 0.1 * tilt,
-            pan: 372 * tilt,
-            plow: story.plowX(t),
-            cut: story.cutX(t),
-            head: story.headShadow(t),
-            behind,
-            machine,
-          });
-        };
-        host.render(host.clock.t);
-        host.ready();
-      } catch (err) {
-        host.failed(err);
-      }
     </script>
   </body>
 </html>
